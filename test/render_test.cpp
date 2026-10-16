@@ -170,9 +170,9 @@ int render_dpi(unsigned dpi, HWND parent, NullListener& listener) {
         {"light pill", false, Indicator::pill, false, 1, 560},
         {"light chips", false, Indicator::none, true, no_index, 560},
         {"dark accent chips", true, Indicator::underline, true, 2, 560, StripPosition::top, SideText::horizontal, 0,
-         ChipColour::accent, 25},
+         false, ChipColour::accent, 25},
         {"light strong custom chips", false, Indicator::none, true, no_index, 560, StripPosition::top,
-         SideText::horizontal, 0, ChipColour::custom, 60, 0xFF203040u},
+         SideText::horizontal, 0, false, ChipColour::custom, 60, 0xFF203040u},
         {"dark icons", true, Indicator::underline, false, no_index, 560, StripPosition::top, SideText::horizontal, 1},
         {"light icon pill", false, Indicator::pill, false, no_index, 560, StripPosition::top, SideText::horizontal, 1},
     };

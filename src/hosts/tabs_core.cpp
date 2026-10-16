@@ -385,9 +385,7 @@ void TabsCore::destroy_tab_window(Tab& tab) noexcept {
 namespace {
 
 //! No track: every field is handled but empty and not found, so it reads as "" instead of "?" and
-//! $if() / [...] take their no-value branch. Functions are left to the core. titleformat_object::run
-//! needs a real hook - the core calls p_source->process_field without a null check, so run(nullptr)
-//! crashed foobar2000 on the first field (playback starting, before the track is open).
+//! $if() / [...] take their no-value branch. Functions go on to the next hook.
 class NoTrackHook : public titleformat_hook {
 public:
     bool process_field(titleformat_text_out*, const char*, t_size, bool& found) override {
@@ -401,25 +399,33 @@ public:
     }
 };
 
-//! Runs `script` for the playing track, or for none (NoTrackHook) when nothing plays: false then.
+//! Runs `script` for no track. titleformat_object::run needs a real hook: the core calls
+//! p_source->process_field without a null check, so run(nullptr) crashes on the first field.
+//! After NoTrackHook comes the hook of a track's tags and technical info, here empty, which
+//! $meta(), $info(), $codec() and the like need: without it they print "[UNKNOWN FUNCTION]".
+void format_no_track(const titleformat_object::ptr& script, pfc::string8& text) {
+    const file_info_impl nothing;
+    NoTrackHook no_track;
+    script->run_hook(make_playable_location("", 0), &nothing, &no_track, text, nullptr);
+}
+
+//! Runs `script` for the playing track, or for none when nothing plays: false then.
 bool format_playing(const titleformat_object::ptr& script, pfc::string8& text) {
     if (playback_control::get()->playback_format_title(nullptr, text, script, nullptr,
                                                        playback_control::display_level_all)) {
         return true;
     }
-    NoTrackHook no_track;
-    script->run(&no_track, text, nullptr);
+    format_no_track(script, text);
     return false;
 }
 
-//! Runs `script` for `track` (its tags and technical info), or for none (NoTrackHook) if null.
+//! Runs `script` for `track` (its tags and technical info), or for none if null.
 void format_track(const metadb_handle_ptr& track, const titleformat_object::ptr& script, pfc::string8& text) {
     if (track.is_valid()) {
         track->format_title(nullptr, text, script, nullptr);
         return;
     }
-    NoTrackHook no_track;
-    script->run(&no_track, text, nullptr);
+    format_no_track(script, text);
 }
 
 [[nodiscard]] std::string_view text_view(const pfc::string8& text) noexcept {

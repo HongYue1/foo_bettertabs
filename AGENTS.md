@@ -10,7 +10,8 @@
   committing; `clang-format --dry-run -Werror $(git ls-files "src/*.cpp" "src/*.h" "test/*.cpp")`
   must print nothing.
 - Package: `cmd //c package.bat` -> `dist/foo_bettertabs.fb2k-component` (x86 at the root, x64
-  in `x64/`) and `dist/symbols/*.pdb`. Version in `src/version.h`.
+  in `x64/`, the help page at the root: an x64 install extracts the root too) and
+  `dist/symbols/*.pdb`. Version in `src/version.h`.
 - Cover colour and contrast come from `../fb2k-common` (shared with Enhanced Playlist Tabs, Media
   Bar and foo_onscreendisplay); change them there.
 - Enhanced Playlist Tabs shares the strip, settings, Configure dialog and hosts (`TabsCore` here,
@@ -154,8 +155,25 @@ one. Default UI leaves `layout` unset (falls back to the panel background).
 
 Never `titleformat_object::run(nullptr, ...)`: it crashes. `format_playing` (titles, Show only if,
 Only if) runs for the playing track, `format_track` (Only if as playback stops) for the track that
-stopped. Without a track both pass `NoTrackHook`: fields are empty, and a blank title falls back
+stopped. Without a track both call `format_no_track`: `run_hook` with an empty location and an
+empty `file_info`, behind `NoTrackHook`. Fields are empty and `$meta()`, `$info()` and the like
+give nothing (without the `file_info` they print `[UNKNOWN FUNCTION]`); a blank title falls back
 to the panel's name.
+
+### The help page
+
+- `docs/foo_bettertabs.html` is the help page: one self-contained file (styles and the script
+  that marks the section being read in the contents are inline, nothing is loaded from outside,
+  light and dark follow `prefers-color-scheme`), edited by hand and installed next to the DLL.
+  Every example in it was run in foobar2000; check a new one the same way before adding it.
+- Help in Configure and F1 (`WM_HELP`) open it at the section for the page shown
+  (`help_link::page_sections`, in `page_ids` order); Help beside a title (Tabs page, Rename) and
+  F1 in Rename open `help_link::title_formatting_section`. Those ids must stay in the page:
+  `help_test` checks them.
+- `open_help` gives the default browser a file URL with the `#section`: the http open command
+  (`AssocQueryStringW`, `ASSOCF_IS_PROTOCOL` with the Windows 7 fallback) through
+  `CreateProcessW`. Opening the file with `ShellExecuteW`, the fallback, drops the section. A
+  missing file gets foobar2000's message box (`popup_message_v3`, dark in dark mode).
 
 ### Configure dialog
 
@@ -173,9 +191,10 @@ to the panel's name.
 - The dialog's tab ids are indices into `config_tabs_`. A tab the layout removes while it is open
   leaves a null there (`forget_config_tab`, never an erase), and `preview` skips it.
 - Pages: `page_ids` / `page_names` in `configure_dialog.cpp` (Strip, Look, Hover, Colours, Fonts,
-  Tabs, Animation, Panels, Input, Visibility). `resource.h` has one block per page in that order
-  (`IDD_PAGE_*` 110-119; control ids 1000 for the dialog, 1100, 1200, ... per page, 2100 for
-  Rename). Ids are unique across all pages: `control(id)` finds a control on any of them.
+  Tabs, Animation, Panels, Input, Visibility) and their help sections in `help_link.h`.
+  `resource.h` has one block per page in that order (`IDD_PAGE_*` 110-119; control ids 1000 for
+  the dialog, 1100, 1200, ... per page, 2100 for Rename). Ids are unique across all pages:
+  `control(id)` finds a control on any of them.
 - Layout: the style profile at the top of `foo_bettertabs.rc` (grid, rhythm, label style,
   Automatic boxes, colour pairs, buttons). Read it and the page around a new setting first.
 - Change a label's text or enabled state only through `set_label` / `enable` (`repaint_behind`);
@@ -285,6 +304,8 @@ to the panel's name.
   covers, in a message loop that peeks like foobar2000's.
 - `position_test`: a new panel that ignored the position it was created at is sized by the switch
   that shows it; one that took it is not moved again (also in a mirrored window).
+- `help_test`: file URLs and browser command lines (`src/model/help_link.h`), and that
+  `docs/foo_bettertabs.html` has every section the dialogs open.
 
 Notes for the render test: pump only `WM_TIMER` for the strip (the real pointer is elsewhere, and
 a posted `WM_MOUSELEAVE` ends the hover); a test that needs the title as drawn sets
@@ -309,6 +330,7 @@ The cover colour and contrast code has its own tests in `fb2k-common\test\`.
 | `src/model/font_size.h` | Point size behind a GDI font height (Fonts page Default) |
 | `src/model/tab_order.h` | Pin groups: where pinned tabs go |
 | `src/model/switch_rules.h` | Show only if and following playback: what counts as no text, which tab playback switches to |
+| `src/model/help_link.h` | The help page's sections, its file URL and the browser's command line |
 | `src/strip/strip_window.h`, `.cpp` | The strip: drawing, input, tooltips |
 | `src/strip/strip_layout.h`, `.cpp` | Tab positions and overflow |
 | `src/strip/hot_zone.h`, `.cpp` | The auto-hide hot zone |
@@ -319,6 +341,7 @@ The cover colour and contrast code has its own tests in `fb2k-common\test\`.
 | `src/platform/perf.*`, `logging.*`, `alloc_counter.cpp` | Performance log, console messages, allocation counting |
 | `src/platform/com_ptr.h` | COM smart pointer |
 | `foo_bettertabs.rc`, `resource.h` | Dialogs (style profile at the top) and their ids |
+| `docs/foo_bettertabs.html` | The help page, shipped next to the DLL |
 
 Settings are stored in a versioned format that keeps fields it does not know, so adding an option
 does not break an existing layout.

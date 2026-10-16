@@ -9,9 +9,11 @@
 
 #include <commctrl.h>
 #include <shellapi.h>
+#include <shlwapi.h>
 
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "shlwapi.lib")
 
 #include <algorithm>
 #include <cstdio>
@@ -25,6 +27,7 @@
 
 #include "../../resource.h"
 #include "../model/colour.h"
+#include "../model/help_link.h"
 #include "../model/switch_rules.h"
 #include "../model/tab_order.h"
 #include "configure_dialog.h"
@@ -41,6 +44,7 @@ constexpr int page_ids[page_count] = {IDD_PAGE_STRIP, IDD_PAGE_LOOK,      IDD_PA
                                       IDD_PAGE_INPUT, IDD_PAGE_VISIBILITY};
 constexpr const wchar_t* page_names[page_count] = {L"Strip", L"Look",      L"Hover",  L"Colours", L"Fonts",
                                                    L"Tabs",  L"Animation", L"Panels", L"Input",   L"Visibility"};
+static_assert(std::size(help_link::page_sections) == static_cast<std::size_t>(page_count), "a help section per page");
 //! The value behind each item of a combo box whose items are not in the enum's order.
 constexpr StripVisibility visibility_items[] = {StripVisibility::always, StripVisibility::two_or_more,
                                                 StripVisibility::auto_hide, StripVisibility::never};
@@ -93,7 +97,8 @@ constexpr const wchar_t* tip_font =
     L"Picked sizes are exact; tab icons keep their icon font.";
 constexpr const wchar_t* tip_ms = L"Length of the animation (50-1000 ms).";
 constexpr Tip tips[] = {
-    {IDC_DEFAULTS, L"Puts every setting on every page back to its default. Cancel still undoes it."},
+    {IDC_DEFAULTS, L"Puts every setting on every page except Tabs back to its default. Cancel still undoes it."},
+    {IDC_PAGE_HELP, L"Opens the help for this page in your web browser (F1 does too)."},
     // Strip
     {IDC_POSITION, L"The edge of the panel the strip sits on."},
     {IDC_THICKNESS, L"Height of a top or bottom strip, width of a side strip. 0 = from the font, or 1-200 px."},
@@ -192,7 +197,7 @@ constexpr Tip tips[] = {
     {IDC_TAB_LIST, L"Every panel in this container, in strip order, with its own title if it has one."},
     {IDC_REMOVE, L"Removes the tab and its panel when you click OK."},
     {IDC_TAB_TITLE, L"Your title for the tab. Empty: the panel's own name."},
-    {IDC_TAB_TITLE_HELP, L"Opens foobar2000's title formatting help."},
+    {IDC_TAB_TITLE_HELP, L"Opens the help on titles and title formatting in your web browser."},
     {IDC_TAB_FORMAT, L"The title is a title formatting pattern."},
     {IDC_TAB_ICON, L"A code point (such as E8D6) or the character itself. Icons: Segoe Fluent Icons. Emoji: Win+. "
                    L"(period)."},
@@ -284,17 +289,79 @@ using fbc::fonts::pad_text_fields;
     return {font.family, font.tenths_pt, font.weight, font.italic};
 }
 
-//! titleformat_help.html ships with foobar2000, next to the executable.
-void open_titleformat_help(HWND owner) {
-    wchar_t module[MAX_PATH]{};
-    const DWORD length = ::GetModuleFileNameW(nullptr, module, MAX_PATH);
-    if (length == 0 || length >= MAX_PATH) return;
-    std::wstring path(module, length);
+//! The folder this DLL is in, with a backslash at the end; empty if Windows does not tell.
+[[nodiscard]] std::wstring component_folder() {
+    std::wstring path(MAX_PATH, L'\0');
+    for (;;) {
+        const DWORD length =
+            ::GetModuleFileNameW(core_api::get_my_instance(), path.data(), static_cast<DWORD>(path.size()));
+        if (length == 0) return {};
+        if (length < path.size()) {
+            path.resize(length);
+            break;
+        }
+        if (path.size() >= 32768) return {};
+        path.resize(path.size() * 2);
+    }
     const std::size_t slash = path.find_last_of(L'\\');
-    if (slash == std::wstring::npos) return;
+    if (slash == std::wstring::npos) return {};
     path.erase(slash + 1);
-    path += L"doc\\titleformat_help.html";
-    ::ShellExecuteW(owner, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    return path;
+}
+
+//! The default browser's command line for http links ("...\browser.exe" %1), or empty.
+[[nodiscard]] std::wstring browser_open_command() {
+    // ASSOCF_IS_PROTOCOL (Windows 8 and later) reads the browser the user chose; Windows 7 knows
+    // no such flag and keeps that choice in the http class itself.
+    constexpr auto is_protocol = static_cast<ASSOCF>(0x00001000);
+    for (const ASSOCF flags : {is_protocol, static_cast<ASSOCF>(ASSOCF_NONE)}) {
+        DWORD size = 0;
+        if (::AssocQueryStringW(flags, ASSOCSTR_COMMAND, L"http", L"open", nullptr, &size) != S_FALSE || size == 0) {
+            continue;
+        }
+        std::wstring command(size, L'\0');
+        if (FAILED(::AssocQueryStringW(flags, ASSOCSTR_COMMAND, L"http", L"open", command.data(), &size))) continue;
+        command.resize(std::wcslen(command.c_str()));
+        if (command.empty()) continue;
+        // A REG_EXPAND_SZ command may still hold %ProgramFiles% and the like; %1 is no variable.
+        const DWORD expanded = ::ExpandEnvironmentStringsW(command.c_str(), nullptr, 0);
+        if (expanded == 0) return command;
+        std::wstring out(expanded, L'\0');
+        const DWORD got = ::ExpandEnvironmentStringsW(command.c_str(), out.data(), expanded);
+        if (got == 0 || got > expanded) return command;
+        out.resize(got - 1);
+        return out;
+    }
+    return {};
+}
+
+//! Opens the help page (foo_bettertabs.html, next to the DLL) at `section` in the default
+//! browser. The browser gets the page's URL, which keeps the #section; opening the file itself
+//! (ShellExecute, the fallback) shows the top of the page.
+void open_help(HWND owner, std::wstring_view section) {
+    const std::wstring folder = component_folder();
+    const std::wstring page = folder + std::wstring(help_link::file_name);
+    if (folder.empty() || ::GetFileAttributesW(page.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        // foobar2000's message box, which follows its dark mode.
+        popup_message_v3::get()->messageBox(owner,
+                                            "The help page, foo_bettertabs.html, is missing from the folder of "
+                                            "Better Tabs. Installing Better Tabs again brings it back.",
+                                            "Better Tabs", MB_OK | MB_ICONWARNING);
+        return;
+    }
+    if (const std::wstring command = browser_open_command(); !command.empty()) {
+        std::wstring line = help_link::browser_command(command, help_link::file_url(page, section));
+        STARTUPINFOW startup{};
+        startup.cb = sizeof(startup);
+        PROCESS_INFORMATION process{};
+        if (::CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process) !=
+            FALSE) {
+            ::CloseHandle(process.hThread);
+            ::CloseHandle(process.hProcess);
+            return;
+        }
+    }
+    ::ShellExecuteW(owner, L"open", page.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 //! Fills a drop-down in enum order, so the selection index *is* the stored value.
@@ -509,6 +576,7 @@ public:
         MESSAGE_HANDLER_EX(wm_close_quietly, on_close_quietly)
         MSG_WM_COMMAND(on_command)
         MSG_WM_DRAWITEM(on_draw_item)
+        MESSAGE_HANDLER_EX(WM_HELP, on_help)
         MESSAGE_HANDLER_EX(WM_HSCROLL, on_hscroll)
         MESSAGE_HANDLER_EX(WM_NOTIFY, on_notify)
     END_MSG_MAP()
@@ -525,6 +593,10 @@ private:
     void finish(bool ok);
     void on_command(UINT code, int id, CWindow control);
     void on_draw_item(UINT, LPDRAWITEMSTRUCT item);
+    //! F1: the help for the page shown, as its Help button.
+    LRESULT on_help(UINT, WPARAM, LPARAM);
+    //! The help page at the section for the page shown.
+    void open_page_help();
     LRESULT on_hscroll(UINT, WPARAM, LPARAM);
     //! TCN_SELCHANGE. Raw WM_NOTIFY: dialogs have been sent WM_NOTIFY with an lParam that is no
     //! pointer at all, which crashes a handler that reads the header.
@@ -779,6 +851,16 @@ LRESULT ConfigureDialog::on_notify(UINT, WPARAM, LPARAM lparam) {
         SetMsgHandled(TRUE);
     }
     return 0;
+}
+
+void ConfigureDialog::open_page_help() {
+    const auto page = ::SendMessageW(::GetDlgItem(m_hWnd, IDC_TABS), TCM_GETCURSEL, 0, 0);
+    open_help(m_hWnd, help_link::page_sections[page >= 0 && page < page_count ? page : 0]);
+}
+
+LRESULT ConfigureDialog::on_help(UINT, WPARAM, LPARAM) {
+    open_page_help();
+    return TRUE;
 }
 
 void ConfigureDialog::show_page(int page) {
@@ -1378,8 +1460,11 @@ void ConfigureDialog::on_command(UINT code, int id, CWindow) {
         if (pick_colour(m_hWnd, argb)) ::SetWindowTextW(control(hex), format_rgb(argb).c_str());
         return;
     }
+    case IDC_PAGE_HELP:
+        if (code == BN_CLICKED) open_page_help();
+        return;
     case IDC_TAB_TITLE_HELP:
-        if (code == BN_CLICKED) open_titleformat_help(m_hWnd);
+        if (code == BN_CLICKED) open_help(m_hWnd, help_link::title_formatting_section);
         return;
     case IDC_REMOVE:
         if (code == BN_CLICKED) remove_selected();
@@ -1522,6 +1607,7 @@ public:
         COMMAND_ID_HANDLER_EX(IDOK, on_ok)
         COMMAND_ID_HANDLER_EX(IDCANCEL, on_cancel)
         COMMAND_ID_HANDLER_EX(IDC_RENAME_HELP, on_help)
+        MESSAGE_HANDLER_EX(WM_HELP, on_f1)
     END_MSG_MAP()
 
 private:
@@ -1544,7 +1630,11 @@ private:
         EndDialog(IDOK);
     }
     void on_cancel(UINT, int, CWindow) { EndDialog(IDCANCEL); }
-    void on_help(UINT, int, CWindow) { open_titleformat_help(m_hWnd); }
+    void on_help(UINT, int, CWindow) { open_help(m_hWnd, help_link::title_formatting_section); }
+    LRESULT on_f1(UINT, WPARAM, LPARAM) {
+        open_help(m_hWnd, help_link::title_formatting_section);
+        return TRUE;
+    }
 
     const std::wstring& panel_name_;
     TabExtra& extra_;

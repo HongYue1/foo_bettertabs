@@ -32,6 +32,8 @@
 - **Auto-hide**: the strip shows when the pointer reaches the edge.
 - **Light on resources**: a panel is created the first time its tab is shown, hidden tabs do no
   work, and nothing runs while idle.
+- **A help page**: every setting, title formatting and searching, with examples, opened from
+  Configure.
 
 ## Install
 
@@ -49,7 +51,8 @@ Columns UI is optional.
 Settings are under **Configure...** in the strip menu (in Columns UI also on the Layout page). They
 belong to each container, preview live, and **Cancel** undoes them. The dialog doesn't block
 foobar2000, so you can hover and click the tabs while you try settings.
-Hover over a setting's label to see what it does and its range.
+Hover over a setting's label to see what it does and its range. **Help** (or F1) opens the help
+page that comes with Better Tabs at the section for the page you are on.
 
 ## Keyboard and mouse
 
@@ -64,15 +67,16 @@ Hover over a setting's label to see what it does and its range.
 | Drag a tab | Reorder; a selected tab brings the whole selection along; Esc cancels |
 | Right-click the strip | Tab list, rename, hide, move, pin, show hidden tab, Appearance, Configure |
 
-In Default UI layout editing mode, right-click the strip for **Add new tab**, **Paste as new tab**
-and, on a tab, **Replace**, **Copy**, **Rename** and **Remove**. Right-click an element inside for
-**Rename tab**, **Remove tab** and **Configure Better Tabs**.
+In Default UI layout editing mode, right-click the strip for **Add new tab...**, **Paste as new
+tab** and, on a tab, **Replace tab's element...**, **Copy tab's element**, **Rename tab...** and
+**Remove tab**. Right-click an element inside for **Rename tab...**, **Remove tab** and
+**Configure Better Tabs...**.
 
 ## Good to know
 
 - **Tab titles**: Rename with an empty title goes back to the panel's own name. Title formatting
-  is optional per tab; **Help** beside the title (Tabs page, Rename) opens foobar2000's title
-  formatting help.
+  is optional per tab; **Help** beside the title (Tabs page, Rename) opens the help on titles and
+  title formatting.
 - **Icons**: enter a code point (such as `E8D6`) or paste a character. Copy Segoe Fluent Icons
   from Character Map and emoji from Win+. (period).
 - **Pinned tabs** keep to the start or the end of the strip (the top or the bottom of a side
@@ -129,8 +133,8 @@ Visual Studio 2022 or later with the C++ desktop workload and ATL, next to these
 
 - `build.bat [Release|Debug] [x64|Win32]` builds the DLL.
 - `test\build_tests.bat` builds and runs the tests (no foobar2000 needed).
-- `package.bat` builds both platforms into `dist\foo_bettertabs.fb2k-component` (PDBs in
-  `dist\symbols`, needs 7-Zip).
+- `package.bat` builds both platforms into `dist\foo_bettertabs.fb2k-component`, with the help
+  page from `docs\` (PDBs in `dist\symbols`, needs 7-Zip).
 
 The Visual Studio and 7-Zip paths are at the top of the batch files.
 

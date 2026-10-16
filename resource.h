@@ -26,6 +26,7 @@
 // Where the pages go; never shown.
 #define IDC_PAGE_HOST 1001
 #define IDC_DEFAULTS 1002
+#define IDC_PAGE_HELP 1003
 
 // Strip
 #define IDC_POSITION 1100

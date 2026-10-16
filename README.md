@@ -71,14 +71,16 @@ and, on a tab, **Replace**, **Copy**, **Rename** and **Remove**. Right-click an 
 ## Good to know
 
 - **Tab titles**: Rename with an empty title goes back to the panel's own name. Title formatting
-  is optional per tab (see **Functions** on the Tabs page).
+  is optional per tab; **Help** beside the title (Tabs page, Rename) opens foobar2000's title
+  formatting help.
 - **Icons**: enter a code point (such as `E8D6`) or paste a character. Copy Segoe Fluent Icons
   from Character Map and emoji from Win+. (period).
 - **Pinned tabs** keep to the start or the end of the strip (the top or the bottom of a side
   strip) and stay in view when the other tabs overflow into the chevron. Pin them from the tab
   menu or on the Tabs page. They move only among themselves: dragging, the menu and Move up/down
   stop at the edge of the group, and in Columns UI's Layout page a panel moved out of its group
-  goes back to it. A pinned tab without an icon shows a pin (Look page).
+  goes back to it. A pinned tab without an icon shows a pin unless **Show a pin on pinned tabs**
+  is off (Look page or the Appearance menu).
 - **Show only if** (Tabs page): title formatting for the playing track, or for no track while
   stopped. The tab is in the strip only while it gives some text (spaces don't count); empty
   means always. `$if(%isplaying%,1)` shows a tab during playback, `$if(%isplaying%,,1)` only when

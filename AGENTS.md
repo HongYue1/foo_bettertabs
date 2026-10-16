@@ -5,7 +5,7 @@
 - Build: `cmd //c build.bat Release x64` and `cmd //c build.bat Release Win32`. Read
   `build.log` / `build-Win32.log`. The build fails on post-Windows 7 imports on purpose.
 - Tests: `cd test && cmd //c build_tests.bat` (codec, strip layout, strip render, WM_SHOWWINDOW,
-  z-order). Results in `test/tests.out`; every EXIT code must be 0.
+  z-order, paint on show). Results in `test/tests.out`; every EXIT code must be 0.
 - Package: `cmd //c package.bat` -> `dist/foo_bettertabs.fb2k-component` (x86 at the root, x64
   in `x64/`) and `dist/symbols/*.pdb`. Version in `src/version.h`.
 - Cover colour and contrast come from `../fb2k-common` (shared with Enhanced Playlist Tabs, Media
@@ -20,6 +20,14 @@
 Show and hide panel windows with `ShowWindow`, never `SWP_SHOWWINDOW` (Columns UI splitters show
 their children only from `WM_SHOWWINDOW`; a splitter tab stayed empty before 0.5.1).
 `TabsCore::activate`; `test/showwindow_test.cpp`. The strip and hot zone may keep using SWP flags.
+
+After the show, `invalidate_shown_panel` (`src/platform/repaint.h`) invalidates the panel and every
+visible `WS_CLIPCHILDREN` window in it. A host window covered by its own child gets no `WM_PAINT`
+from `ShowWindow`, and foo_vis_avs 0.0.9 starts rendering from that paint. Don't use
+`RDW_INTERNALPAINT`: foobar2000's main loop peeks with `PM_NOREMOVE`, which drops a paint that has
+no update region. BT repaints the same way when it is shown itself (`WM_WINDOWPOSCHANGED` with
+`SWP_SHOWWINDOW`, the DUI visibility notification). That repaint is posted, because a CUI splitter
+shows its children before it is visible itself. Test: `test/paint_test.cpp`.
 
 ### Size limits
 
@@ -178,6 +186,8 @@ in dark mode (fixed in 0.6.1).
   writes PNGs to `test\out\`. Also checks multi-select and block drag (reorder report, Esc cancel,
   clearing the selection).
 - `showwindow_test`, `zorder_test`: the window messages the tab switching relies on.
+- `paint_test`: a panel shown by a tab switch gets `WM_PAINT` in a host window that its child
+  covers, in a message loop that peeks like foobar2000's.
 
 The cover colour and contrast code has its own tests in `fb2k-common\test\`.
 

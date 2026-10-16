@@ -1,9 +1,9 @@
 #pragma once
 
 // The tab strip: the only thing this component paints. Its own child window, a sibling of the
-// hosted panels, so invalidating it never touches them. Knows nothing about Columns UI: the host
-// hands it labels, a theme and a font, and it answers with intents through StripListener. That
-// keeps a future Default UI container able to reuse it unchanged.
+// hosted panels, so invalidating it never touches them. Knows nothing about the UI host: the
+// container hands it labels, a theme and a font, and it answers with intents through
+// StripListener.
 //
 // Painting: one persistent 32 bpp DIB section; a Direct2D DC render target is bound to exactly
 // the invalidated rectangle, draws it, and only that rectangle is copied to the screen. Text
@@ -35,13 +35,13 @@ struct StripTheme {
     COLORREF text{RGB(0, 0, 0)};
     //! Already made legible against the background by the host.
     COLORREF accent{RGB(0, 120, 215)};
-    //! The accent for a strong fill behind text (pill, chip at high strength), or CLR_INVALID
+    //! The accent for a strong fill behind text (pill, tab), or CLR_INVALID
     //! to use `accent`. On a light strip a cover accent has to be dark to read as a line or as
     //! text, and a dark yellow is olive; a fill carries black text, so it can keep the cover's
     //! own light colour. The strip moves from `accent` to this as the fill gets stronger.
     COLORREF fill_accent{CLR_INVALID};
     bool dark{false};
-    //! Opacity of the active tab's accent fill (pill, chip), 0 = the automatic look.
+    //! Opacity of the active tab's accent fill (pill, tab), 0 = the automatic look.
     float active_fill{0.0f};
     [[nodiscard]] bool operator==(const StripTheme&) const = default;
 };
@@ -153,10 +153,12 @@ public:
     //! Cheap: invalidates the old and new active tab only (unless the visible range moves).
     void set_active(std::size_t active) noexcept;
     [[nodiscard]] std::size_t item_count() const noexcept { return items_.size(); }
-    //! Multiple selection (Ctrl+click toggles a tab, Shift+click selects a range, a plain click
-    //! clears it). Kept by key across set_items() and reorders; never includes the chevron.
     //! The active tab, or no_index.
     [[nodiscard]] std::size_t active() const noexcept { return active_; }
+
+    //! Multiple selection (Ctrl+click toggles a tab, Shift+click selects a range, a plain click
+    //! clears it). Kept by position across set_items() while the tab count stays (a drag moves it
+    //! with its tabs), cleared when the count changes; never includes the chevron.
     [[nodiscard]] std::size_t selection_count() const noexcept { return selected_count_; }
     [[nodiscard]] bool is_selected(std::size_t index) const noexcept {
         return index < items_.size() && items_[index].selected;
@@ -239,6 +241,8 @@ private:
 
     static LRESULT CALLBACK window_proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) noexcept;
     LRESULT on_message(UINT msg, WPARAM wp, LPARAM lp) noexcept;
+    //! WM_NCDESTROY: forgets what belonged to the window.
+    void on_destroyed() noexcept;
     //! Answers a test driver's describe request (fbc/describe.h): tabs, rectangles, states.
     LRESULT describe(LPARAM lp) const noexcept;
 
@@ -349,7 +353,7 @@ private:
     //! Outline (or underline) width of the hover mark, in whole pixels.
     [[nodiscard]] float hover_line_px(const HoverMark& mark, bool underline) const noexcept;
     void draw_chevron() noexcept;
-    //! Opacity of the active tab's accent fill (pill or chip).
+    //! Opacity of the active tab's accent fill (accent_filled() indicators only).
     [[nodiscard]] float active_fill_alpha() const noexcept;
     //! The chips' fill (Settings::chip_colour) and its opacity at rest (Settings::chip_strength).
     [[nodiscard]] COLORREF chip_fill() const noexcept;
@@ -393,9 +397,9 @@ private:
     bool layered_{false};
     BYTE alpha_{255};
     CreateTimings create_timings_{};
-    //! QueryPerformanceCounter at WM_NCCREATE / WM_CREATE of the window being created.
-    long long nccreate_qpc_{0};
-    long long create_qpc_{0};
+    //! perf::now() at WM_NCCREATE / WM_CREATE of the window being created.
+    std::uint64_t nccreate_at_{0};
+    std::uint64_t create_at_{0};
     StripTextOptions text_options_{};
     //! The strip's own background, derived from the theme.
     COLORREF surface_{RGB(255, 255, 255)};

@@ -1,5 +1,7 @@
 #pragma once
 
+// Repainting a panel that a tab switch has shown.
+
 #include <windows.h>
 
 namespace bettertabs {
@@ -16,8 +18,9 @@ inline BOOL CALLBACK invalidate_clipping(HWND wnd, LPARAM) noexcept {
 
 //! Paints a panel that a tab switch has just shown the way showing the main window would: every
 //! window of it gets WM_PAINT. Showing a child window invalidates only what nothing covers, so a
-//! window that clips its children and is covered by them got no WM_PAINT at all, and foo_vis_avs
-//! starts its timer from the WM_PAINT of such a host window (test/paint_test.cpp).
+//! window that clips its children and is covered by them gets no WM_PAINT at all, and a panel
+//! that starts drawing from the WM_PAINT of such a host window (a visualisation starting its
+//! frame timer) stays blank (test/paint_test.cpp).
 //! RDW_INTERNALPAINT is not enough: a PeekMessage with PM_NOREMOVE returns an internal WM_PAINT
 //! and clears it, and foobar2000's main thread makes such calls. A real update region stays until
 //! BeginPaint. Windows that do not clip their children are invalid all over after the show

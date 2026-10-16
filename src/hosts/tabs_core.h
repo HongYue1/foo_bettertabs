@@ -6,12 +6,12 @@
 // (dui_container.cpp) derive from it and supply the children and the host's colours and fonts
 // through the host_* hooks.
 //
-// Performance shape (see README, Performance):
+// Performance shape (see AGENTS.md, Performance):
 //  - a child's window is created the first time its tab is shown (lazy_children), never before;
-//  - a switch is one DeferWindowPos batch: show the new child (moved only if its rectangle went
-//    stale), hide the old one. Nothing else is touched and nothing is invalidated;
+//  - a switch moves the new child only if its rectangle went stale, shows it and hides the old
+//    one. Nothing else is touched;
 //  - a resize moves the strip and the active child only; hidden children catch up when shown;
-//  - no timers, hooks or polling while idle.
+//  - no timers or polling while idle; auto-hide waits for events (ah_sync_parent_watch).
 
 #include <helpers/foobar2000+atl.h>
 
@@ -159,7 +159,8 @@ protected:
     virtual bool host_shortcut(WPARAM key) noexcept = 0;
     //! Holds a reference on the container while a menu or dialog runs.
     [[nodiscard]] virtual service_ptr_t<service_base> host_keep_alive() noexcept = 0;
-    //! Settings or tabs changed in a way the host may want to store (Default UI: nothing to do).
+    //! The container's window was created (before the strip and the panels) or is being destroyed
+    //! (after them). Columns UI makes and drops its window host here.
     virtual void host_on_create() noexcept {}
     virtual void host_on_destroy() noexcept {}
 
@@ -216,6 +217,9 @@ protected:
     void replace_tab(std::size_t index, std::unique_ptr<Tab> tab) noexcept;
     //! Deletes the tabs the Configure dialog removed.
     void commit_removals() noexcept;
+    //! `tab` leaves the container: empties its slot in config_tabs_, so the open Configure
+    //! dialog's numbering still holds.
+    void forget_config_tab(Tab* tab) noexcept;
     void on_child_limits_changed(HWND wnd) noexcept;
     bool show_child(HWND wnd) noexcept;
 
@@ -328,7 +332,8 @@ protected:
     //! The tabs of a multiple selection while the tab menu is open.
     std::vector<Tab*> selected_for_menu_;
     std::vector<StripItem> items_;
-    //! The tabs as the open Configure dialog numbers them (TabEdit::id).
+    //! The tabs as the open Configure dialog numbers them (TabEdit::id); nullptr for a tab that
+    //! has gone since.
     std::vector<Tab*> config_tabs_;
     //! Time spent creating panel windows, for the performance log.
     double child_ms_{0.0};

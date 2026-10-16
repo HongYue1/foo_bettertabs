@@ -1,15 +1,13 @@
-// The host-agnostic part of a Better Tabs container (tabs_core.h). Moved out of the Columns UI
-// container in 0.5.0 so the Default UI element shares every line of it.
+// The host-agnostic part of a Better Tabs container (tabs_core.h), shared by the Columns UI
+// container and the Default UI element.
 //
 // Behaviour follows Columns UI's own Tab stack wherever the SDK leaves room for choice
 // (foo_ui_columns/splitter_tabs.cpp): missing panels, picking a neighbour, the shown child.
 
 #include "tabs_core.h"
 
-#include <commdlg.h>
 #include <uxtheme.h>
 
-#pragma comment(lib, "comdlg32.lib")
 #pragma comment(lib, "uxtheme.lib")
 
 #include <algorithm>
@@ -58,7 +56,7 @@ enum TabCommand : unsigned {
     cmd_unpin,
 };
 constexpr unsigned menu_unhide_base = 3100;
-//! The Appearance submenu (until the Configure dialog in M(c), and kept as quick access after).
+//! The Appearance submenu: quick access to the main style settings.
 constexpr unsigned menu_style_base = 5000;
 constexpr unsigned menu_panel_base = 10000;
 
@@ -97,6 +95,7 @@ enum StyleCommand : unsigned {
     style_background_theme,
     style_background_tint,
     style_background_custom,
+    style_pin_icon,
     style_last,
 };
 
@@ -141,19 +140,6 @@ private:
     std::array<Move, 4> moves_{};
     std::size_t count_{0};
 };
-
-//! The system colour picker, seeded with and writing back 0xAARRGGBB. False if cancelled.
-bool pick_colour(std::uint32_t& argb) noexcept {
-    static COLORREF custom_colours[16]{};
-    CHOOSECOLORW cc{sizeof(cc)};
-    cc.hwndOwner = core_api::get_main_window();
-    cc.rgbResult = colour::colorref_from_rgb(argb & 0xFFFFFFu);
-    cc.lpCustColors = custom_colours;
-    cc.Flags = CC_RGBINIT | CC_FULLOPEN;
-    if (!ChooseColorW(&cc)) return false;
-    argb = 0xFF000000u | colour::rgb_from_colorref(cc.rgbResult);
-    return true;
-}
 
 // ---------------------------------------------------------------------------------------------
 // Process-wide helpers, alive while at least one container has a window: one playback callback
@@ -817,17 +803,20 @@ void TabsCore::activate(Tab* next, bool from_user) noexcept {
         next->applied = rc;
         if ((GetWindowLongPtrW(next->wnd, GWL_STYLE) & WS_VISIBLE) == 0) ShowWindow(next->wnd, SW_SHOWNA);
     }
-    if (old != nullptr && old != next && old->wnd != nullptr) ShowWindow(old->wnd, SW_HIDE);
-    if (old != nullptr && old != next && old->wnd != nullptr) host_child_shown(*old, false);
-    if (next != nullptr && next->wnd != nullptr && (next != old || created)) host_child_shown(*next, true);
+    if (old != nullptr && old != next && old->wnd != nullptr) {
+        ShowWindow(old->wnd, SW_HIDE);
+        host_child_shown(*old, false);
+    }
+    const bool shown = next != nullptr && next->wnd != nullptr && (next != old || created);
+    if (shown) host_child_shown(*next, true);
 
     if (setredraw) {
         SendMessageW(self, WM_SETREDRAW, TRUE, 0);
         RedrawWindow(self, &content_, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_ERASE);
     }
     // Showing it painted only what nothing covers: a host window that its own child covers got no
-    // WM_PAINT, and foo_vis_avs starts its timer from that one (platform/repaint.h).
-    if (next != nullptr && next->wnd != nullptr && (next != old || created)) invalidate_shown_panel(next->wnd);
+    // WM_PAINT, and some panels start drawing from that one (platform/repaint.h).
+    if (shown) invalidate_shown_panel(next->wnd);
     strip_.set_active(strip_index_of(next));
     // A newly created panel window starts on top of the z-order, above the auto-hide windows.
     if (created && auto_hide()) ah_raise();
@@ -912,11 +901,10 @@ void TabsCore::layout() noexcept {
     GetClientRect(self, &client);
     const bool show = want_strip() && strip_.hwnd() != nullptr;
     const bool ah = auto_hide() && strip_.hwnd() != nullptr;
+    const bool across_height = settings_.position == StripPosition::top || settings_.position == StripPosition::bottom;
     RECT strip_rc{};
     content_ = client;
     if (show || ah) {
-        const bool across_height =
-            settings_.position == StripPosition::top || settings_.position == StripPosition::bottom;
         const int room = across_height ? client.bottom : client.right;
         const int t = (std::min)(strip_.thickness(), (std::max)(0, room));
         switch (settings_.position) {
@@ -967,8 +955,6 @@ void TabsCore::layout() noexcept {
         if (overlay && show && ah_animating_) {
             const float p = ah_progress_;
             if (settings_.show_hide_animation == ShowHideAnimation::slide) {
-                const bool across_height =
-                    settings_.position == StripPosition::top || settings_.position == StripPosition::bottom;
                 const int t = across_height ? strip_rc.bottom - strip_rc.top : strip_rc.right - strip_rc.left;
                 const int off = static_cast<int>(std::lround((1.0f - p) * static_cast<float>(t)));
                 switch (settings_.position) {
@@ -1191,8 +1177,8 @@ void TabsCore::on_create(HWND wnd) noexcept {
     const std::uint64_t t_start = measure ? perf::now() : 0;
     in_create_ = true;
     child_ms_ = 0.0;
-    // Per-step timings for the log line (startup investigation, 0.3.1). Panel creation inside a
-    // step is excluded from it, so each number is this component's own time.
+    // Per-step timings for the performance log. Panel creation inside a step is excluded, so each
+    // number is this component's own time.
     constexpr std::size_t step_count = 8;
     static constexpr const char* step_names[step_count] = {"shared", "strip",   "cover",  "colours",
                                                            "font",   "objects", "layout", "activate"};
@@ -1350,11 +1336,10 @@ void TabsCore::refresh_colours(bool fade) noexcept {
             return ch(16) | ch(8) | ch(0);
         };
 
-        // Every accent clears an APCA contrast floor against the strip (fb2k-common's
-        // colour.h, the same code as Media Bar and foo_onscreendisplay). A cover colour is raw,
-        // so it gets the full treatment (lightness and hue search, chroma floor); the host's
-        // selection colour and a custom colour are the user's choice and are only nudged when
-        // they would vanish.
+        // Every accent clears an APCA contrast floor against the strip (fb2k-common's colour.h). A
+        // cover colour is raw, so it gets the full treatment (lightness and hue search, chroma
+        // floor); the host's selection colour and a custom colour are the user's choice and are
+        // only nudged when they would vanish.
         std::uint32_t accent = colour::rgb_from_colorref(colours.selection);
         if (settings_.accent_source == AccentSource::custom) accent = settings_.accent_argb & 0xFFFFFFu;
         if (settings_.accent_source == AccentSource::highlight) accent = colour::rgb_from_colorref(colours.highlight);
@@ -1520,7 +1505,7 @@ void TabsCore::remove_tab(std::size_t index) noexcept {
         destroy_tab_window(*tab);
     }
     if (active_ == tab) active_ = nullptr;
-    std::erase(config_tabs_, tab);
+    forget_config_tab(tab);
     tabs_.erase(tabs_.begin() + static_cast<std::ptrdiff_t>(index));
     if (saved_active_ > index) --saved_active_;
     if (core_wnd() == nullptr) return;
@@ -1837,13 +1822,13 @@ void TabsCore::append_style_menu(HMENU menu) const noexcept {
             SetMenuItemInfoW(m, id, FALSE, &mii);
         }
     };
-    const auto sub = [&](const wchar_t* text) {
+    const auto sub = [](HMENU parent, const wchar_t* text, UINT flags) {
         HMENU m = CreatePopupMenu();
-        if (m != nullptr) AppendMenuW(style, MF_POPUP, reinterpret_cast<UINT_PTR>(m), text);
+        if (m != nullptr) AppendMenuW(parent, MF_POPUP | flags, reinterpret_cast<UINT_PTR>(m), text);
         return m;
     };
     const Settings& s = settings_;
-    if (HMENU m = sub(L"Strip position"); m != nullptr) {
+    if (HMENU m = sub(style, L"Strip position", 0); m != nullptr) {
         radio(m, style_position_top, L"Top", s.position == StripPosition::top);
         radio(m, style_position_bottom, L"Bottom", s.position == StripPosition::bottom);
         radio(m, style_position_left, L"Left", s.position == StripPosition::left);
@@ -1851,47 +1836,41 @@ void TabsCore::append_style_menu(HMENU menu) const noexcept {
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
         const bool side = s.position == StripPosition::left || s.position == StripPosition::right;
         AppendMenuW(m, MF_STRING | (s.side_text == SideText::rotated ? MF_CHECKED : 0) | (side ? 0 : MF_GRAYED),
-                    style_rotate_side_text, L"Rotate text on side strips");
+                    style_rotate_side_text, L"Rotate titles on side strips");
     }
-    if (HMENU m = sub(L"Active tab"); m != nullptr) {
+    if (HMENU m = sub(style, L"Active tab", 0); m != nullptr) {
         radio(m, style_indicator_underline, L"Underline", s.indicator == Indicator::underline);
         radio(m, style_indicator_pill, L"Pill", s.indicator == Indicator::pill);
         radio(m, style_indicator_tab, L"Tab", s.indicator == Indicator::tab);
         radio(m, style_indicator_tab_outline, L"Outlined tab", s.indicator == Indicator::tab_outline);
         radio(m, style_indicator_none, L"Text only", s.indicator == Indicator::none);
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(m, MF_STRING | (s.chip ? MF_CHECKED : 0), style_chip, L"Chips");
+        // Only Pill and Tab have a fill to set; the other marks are solid or faint.
+        const bool filled = s.indicator == Indicator::pill || s.indicator == Indicator::tab;
+        if (HMENU f = sub(m, L"Fill strength", filled ? 0 : MF_GRAYED); f != nullptr) {
+            const std::uint8_t a = s.accent_strength;
+            radio(f, style_strength_auto, L"Automatic", a == 0);
+            radio(f, style_strength_subtle, L"Subtle (15%)", a == 15);
+            radio(f, style_strength_medium, L"Medium (35%)", a == 35);
+            radio(f, style_strength_strong, L"Strong (60%)", a == 60);
+            radio(f, style_strength_solid, L"Solid", a == 100);
+        }
     }
-    if (HMENU m = sub(L"Accent colour"); m != nullptr) {
+    if (HMENU m = sub(style, L"Accent colour", 0); m != nullptr) {
         const std::wstring text = std::wstring(host_ui_name()) + L" selection colour";
         radio(m, style_accent_selection, text.c_str(), s.accent_source == AccentSource::selection);
         const std::wstring highlight = std::wstring(host_ui_name()) + L" " + host_highlight_name();
         radio(m, style_accent_highlight, highlight.c_str(), s.accent_source == AccentSource::highlight);
         radio(m, style_accent_cover, L"From the playing cover", s.accent_source == AccentSource::cover);
-        radio(m, style_accent_custom, L"Custom...", s.accent_source == AccentSource::custom);
+        radio(m, style_accent_custom, L"Custom colour...", s.accent_source == AccentSource::custom);
     }
-    if (HMENU m = sub(L"Accent strength"); m != nullptr) {
-        // Opacity of the active tab's fill; the underline is always solid.
-        const bool filled = s.indicator == Indicator::pill || s.indicator == Indicator::tab;
-        const UINT grey = filled ? 0 : MF_GRAYED;
-        const auto level = [&](unsigned id, const wchar_t* text, bool on) {
-            radio(m, id, text, on);
-            if (grey != 0) EnableMenuItem(m, id, MF_BYCOMMAND | MF_GRAYED);
-        };
-        const std::uint8_t a = s.accent_strength;
-        level(style_strength_auto, L"Automatic", a == 0);
-        level(style_strength_subtle, L"Subtle (15%)", a == 15);
-        level(style_strength_medium, L"Medium (35%)", a == 35);
-        level(style_strength_strong, L"Strong (60%)", a == 60);
-        level(style_strength_solid, L"Solid", a == 100);
-    }
-    if (HMENU m = sub(L"Strip background"); m != nullptr) {
+    if (HMENU m = sub(style, L"Strip background", 0); m != nullptr) {
         const std::wstring text = std::wstring(host_ui_name()) + L" background";
         radio(m, style_background_theme, text.c_str(), s.strip_background == StripBackground::theme);
         radio(m, style_background_tint, L"Tinted with the accent", s.strip_background == StripBackground::accent_tint);
-        radio(m, style_background_custom, L"Custom...", s.strip_background == StripBackground::custom);
+        radio(m, style_background_custom, L"Custom colour...", s.strip_background == StripBackground::custom);
     }
-    if (HMENU m = sub(L"Tab width"); m != nullptr) {
+    if (HMENU m = sub(style, L"Tab width", 0); m != nullptr) {
         radio(m, style_sizing_fit, L"Fit the title", s.sizing == TabSizing::fit);
         radio(m, style_sizing_equal, L"All equal", s.sizing == TabSizing::equal);
         radio(m, style_sizing_fill, L"Fill the strip", s.sizing == TabSizing::fill);
@@ -1910,11 +1889,14 @@ void TabsCore::append_style_menu(HMENU menu) const noexcept {
         AppendMenuW(m, MF_STRING | (s.shrink_titles ? MF_CHECKED : 0), style_shrink_titles,
                     L"Shorten titles before showing the chevron");
     }
-    if (HMENU m = sub(L"Show strip"); m != nullptr) {
+    if (HMENU m = sub(style, L"Show the strip", 0); m != nullptr) {
         radio(m, style_show_always, L"Always", s.visibility == StripVisibility::always);
         radio(m, style_show_two_or_more, L"Only with two or more tabs", s.visibility == StripVisibility::two_or_more);
         radio(m, style_show_auto_hide, L"Auto-hide", s.visibility == StripVisibility::auto_hide);
     }
+    AppendMenuW(style, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(style, MF_STRING | (s.chip ? MF_CHECKED : 0), style_chip, L"Show every tab as a chip");
+    AppendMenuW(style, MF_STRING | (s.pin_icon ? MF_CHECKED : 0), style_pin_icon, L"Show a pin on pinned tabs");
     // Greyed while the Configure dialog is open: its OK or Cancel would undo these.
     AppendMenuW(menu, MF_POPUP | (configuring() ? MF_GRAYED : 0), reinterpret_cast<UINT_PTR>(style), L"Appearance");
 }
@@ -1939,7 +1921,7 @@ void TabsCore::run_style_command(unsigned command) noexcept {
     case style_accent_highlight: s.accent_source = AccentSource::highlight; break;
     case style_accent_cover: s.accent_source = AccentSource::cover; break;
     case style_accent_custom: {
-        if (!pick_colour(s.accent_argb)) return;
+        if (!pick_colour(core_api::get_main_window(), s.accent_argb)) return;
         s.accent_source = AccentSource::custom;
         break;
     }
@@ -1951,7 +1933,7 @@ void TabsCore::run_style_command(unsigned command) noexcept {
     case style_background_theme: s.strip_background = StripBackground::theme; break;
     case style_background_tint: s.strip_background = StripBackground::accent_tint; break;
     case style_background_custom: {
-        if (!pick_colour(s.background_argb)) return;
+        if (!pick_colour(core_api::get_main_window(), s.background_argb)) return;
         s.strip_background = StripBackground::custom;
         break;
     }
@@ -1969,6 +1951,10 @@ void TabsCore::run_style_command(unsigned command) noexcept {
     case style_show_always: s.visibility = StripVisibility::always; break;
     case style_show_two_or_more: s.visibility = StripVisibility::two_or_more; break;
     case style_show_auto_hide: s.visibility = StripVisibility::auto_hide; break;
+    case style_pin_icon:
+        s.pin_icon = !s.pin_icon;
+        rebuild_strip(); // the pin is part of the items
+        break;
     default: return;
     }
     apply_settings();
@@ -2087,18 +2073,26 @@ void TabsCore::commit_removals() noexcept {
     limits_changed();
 }
 
+void TabsCore::forget_config_tab(Tab* tab) noexcept {
+    std::replace(config_tabs_.begin(), config_tabs_.end(), tab, static_cast<Tab*>(nullptr));
+}
+
 void TabsCore::preview(const ConfigureState& state) noexcept {
     try {
         settings_ = state.settings;
         clamp(settings_);
-        // The dialog's order, if it still describes the tabs this container has. Tabs the
-        // dialog removed go to the end, marked; they are deleted only on OK.
+        // The dialog's order, if it still describes the tabs this container has: a tab the
+        // layout removed meanwhile is skipped, one it added stops the preview of tab edits. Tabs
+        // the dialog removed go to the end, marked; they are deleted only on OK.
         const std::size_t count = tabs_.size();
-        bool same = state.tabs.size() <= count && config_tabs_.size() == count;
-        std::vector<size_t> order;
+        const auto gone = static_cast<std::size_t>(std::count(config_tabs_.begin(), config_tabs_.end(), nullptr));
+        bool same = config_tabs_.size() == count + gone;
+        std::vector<std::size_t> order;
+        std::vector<const TabEdit*> edits;
         std::vector<bool> kept(count, false);
         for (std::size_t i = 0; same && i < state.tabs.size(); ++i) {
             const std::size_t id = state.tabs[i].id;
+            if (id < config_tabs_.size() && config_tabs_[id] == nullptr) continue;
             const std::size_t index = id < config_tabs_.size() ? index_of(config_tabs_[id]) : no_index;
             if (index == no_index || kept[index]) {
                 same = false;
@@ -2106,6 +2100,7 @@ void TabsCore::preview(const ConfigureState& state) noexcept {
             }
             kept[index] = true;
             order.push_back(index);
+            edits.push_back(&state.tabs[i]);
         }
         if (same) {
             for (std::size_t i = 0; i < count; ++i) {
@@ -2114,9 +2109,9 @@ void TabsCore::preview(const ConfigureState& state) noexcept {
             permute_tabs(order);
             for (std::size_t i = 0; i < count; ++i) {
                 Tab& tab = *tabs_[i];
-                tab.pending_removal = i >= state.tabs.size();
+                tab.pending_removal = i >= edits.size();
                 if (tab.pending_removal) continue;
-                tab.extra = state.tabs[i].extra;
+                tab.extra = edits[i]->extra;
                 update_label(tab);
                 update_condition(tab);
             }
@@ -2231,11 +2226,11 @@ void TabsCore::ah_raise() noexcept {
 }
 
 // SetParent puts the window on top of its new siblings, and nothing tells the parent: no
-// message, no EVENT_OBJECT_REORDER (test/zorder_test.cpp). Visualisations with their own
-// fullscreen mode may reparent their window to a monitor-sized popup and back, which left it
-// over the hot zone, so the strip could no longer be revealed. EVENT_OBJECT_PARENTCHANGE does report it. One
-// out-of-context hook for the process, only while some container has a hot zone; the callback runs from our message
-// loop after the reparenting call has returned.
+// message, no EVENT_OBJECT_REORDER (test/zorder_test.cpp). A visualisation with its own
+// fullscreen mode may move its window to a monitor-sized popup and back, which leaves it over
+// the hot zone, so the strip cannot be revealed. EVENT_OBJECT_PARENTCHANGE reports it: one
+// out-of-context hook for the process, only while some container has a hot zone. The callback
+// runs from our message loop after the reparenting call has returned.
 namespace {
 HWINEVENTHOOK g_parent_watch = nullptr;
 #ifndef EVENT_OBJECT_PARENTCHANGE

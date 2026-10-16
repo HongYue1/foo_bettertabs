@@ -1,10 +1,11 @@
 // Does a panel whose client area is covered by its own child get WM_PAINT when a tab shows it?
-// foo_vis_avs starts its timer from WM_PAINT of its host window, and that window (WS_CLIPCHILDREN)
-// is covered entirely by its render window. Shown by ShowWindow on a tab switch, the host got no
-// WM_PAINT (only its child did), so the visualization ignored the music until the main window was
-// minimized and restored. Showing the main window paints every window of the tree.
-// RDW_INTERNALPAINT looks like the fix here, but not in foobar2000: its main loop peeks with
-// PM_NOREMOVE before it removes a message, and that returns an internal WM_PAINT and clears it.
+// A visualisation may start its frame timer from WM_PAINT of its host window, and that window
+// (WS_CLIPCHILDREN) is covered entirely by its render window. Shown by ShowWindow on a tab
+// switch, the host gets no WM_PAINT (only its child does), so the visualisation stays idle until
+// the main window is minimized and restored. Showing the main window paints every window of the
+// tree. RDW_INTERNALPAINT looks like the fix here, but not in foobar2000: its main loop peeks
+// with PM_NOREMOVE before it removes a message, and that returns an internal WM_PAINT and clears
+// it.
 #include <windows.h>
 #include <cstdio>
 
@@ -39,7 +40,7 @@ LRESULT CALLBACK proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(wnd, msg, wp, lp);
 }
 
-// Like foo_vis_avs: the host keeps its render window over its whole client area.
+// Like such a visualisation: the host keeps its render window over its whole client area.
 LRESULT CALLBACK host_proc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_CREATE) {
         RECT rc;

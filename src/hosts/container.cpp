@@ -518,7 +518,7 @@ void TabsContainer::relinquish(HWND wnd) noexcept {
     if (was_active) active_ = nullptr;
     tab->wnd = nullptr;
     cui(*tab).window.release();
-    std::erase(config_tabs_, tab);
+    forget_config_tab(tab);
     tabs_.erase(tabs_.begin() + static_cast<std::ptrdiff_t>(index));
     rebuild_strip();
     if (was_active) activate(fallback_after_removal(index), false);

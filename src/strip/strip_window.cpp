@@ -430,8 +430,9 @@ void StripWindow::set_items(std::span<const StripItem> items, std::size_t active
         if (items_.size() != items.size()) items_.resize(items.size());
         for (std::size_t i = 0; i < items.size(); ++i) {
             if (items_[i].spec == items[i]) continue;
+            const bool relook = !items_[i].spec.same_look(items[i]);
             items_[i].spec = items[i];
-            items_[i].generation = 0; // rebuild this one
+            if (relook) items_[i].generation = 0; // rebuild this one
         }
     } catch (...) {
         items_.clear();
@@ -958,6 +959,15 @@ void StripWindow::relayout() noexcept {
         in.chevron = px(24);
         in.extents = extents_;
         in.active = active_;
+        // The host groups pinned tabs at the ends.
+        std::size_t pinned_start = 0;
+        while (pinned_start < items_.size() && items_[pinned_start].spec.pin == 1) ++pinned_start;
+        std::size_t pinned_end = 0;
+        while (pinned_end < items_.size() - pinned_start && items_[items_.size() - 1 - pinned_end].spec.pin == 2) {
+            ++pinned_end;
+        }
+        in.pinned_start = pinned_start;
+        in.pinned_end = pinned_end;
         // Along the text a tab can give up all but a few characters before the chevron appears.
         if (along_text && settings_.shrink_titles) in.shrink_floor = 3 * line_height_ + 2 * pad_x;
         layout_strip(in, layout_);
@@ -1198,10 +1208,16 @@ bool StripWindow::render(const RECT& dirty_in) noexcept {
     }
     if (switching_) draw_switch_indicator();
 
-    for (std::size_t i = layout_.first; i < layout_.last && i < items_.size(); ++i) {
-        const RECT r = tab_rect(i);
-        if (intersects(r, dirty)) draw_tab(i);
-    }
+    const auto draw_range = [&](std::size_t from, std::size_t to) {
+        for (std::size_t i = from; i < to && i < items_.size(); ++i) {
+            const RECT r = tab_rect(i);
+            if (intersects(r, dirty)) draw_tab(i);
+        }
+    };
+    const std::size_t n = layout_.tabs.size();
+    draw_range(0, layout_.pinned_start);
+    draw_range((std::max)(layout_.first, layout_.pinned_start), layout_.last);
+    draw_range((std::max)(n - layout_.pinned_end, layout_.last), n);
     if (layout_.overflow) {
         const RECT r = chevron_rect();
         if (intersects(r, dirty)) draw_chevron();
@@ -1535,6 +1551,7 @@ LRESULT StripWindow::describe(LPARAM lp) const noexcept {
             j.key("shown").value(!IsRectEmpty(&r));
             if (!IsRectEmpty(&r)) j.key("rect").rect(r);
             if (items_[i].selected) j.key("selected").value(true);
+            if (items_[i].spec.pin) j.key("pinned").value(items_[i].spec.pin == 1 ? "start" : "end");
             j.end_object();
         }
         j.end_array().end_object();
@@ -2042,6 +2059,14 @@ void StripWindow::recount_selection() noexcept {
     if (anchor_index_ >= items_.size()) anchor_index_ = no_index;
 }
 
+const std::wstring& StripWindow::pin_glyph() noexcept {
+    // Segoe Fluent Icons and Segoe MDL2 Assets: "Pinned" (U+E840). Segoe UI Symbol (Windows 7
+    // and 8) has no such PUA glyph: the pushpin emoji, drawn with the label font's fallback.
+    // From a pointer: a ?: of two std::wstring prvalues left this static empty under MSVC.
+    static const std::wstring glyph(system_icon_family() == L"Segoe UI Symbol" ? L"\U0001F4CC" : L"\uE840");
+    return glyph;
+}
+
 void StripWindow::on_button_up(POINT) noexcept {
     press_index_ = no_index;
     if (dragging_) end_drag(true);
@@ -2064,6 +2089,7 @@ void StripWindow::drag_to(POINT pt) noexcept {
     // neighbour once its own edge passes the neighbour's middle: half a tab of travel, not a
     // whole one. No bouncing with unequal widths: after a swap the edge test of the way back
     // is already false (the neighbour's middle is now behind the tab's far edge).
+    // A tab only trades places within its group: the pinned tabs at either end, or the window.
     for (std::size_t guard = 0; guard < items_.size() && drag_index_ < layout_.tabs.size(); ++guard) {
         const std::size_t i = drag_index_;
         const int start = pos - drag_grab_;
@@ -2113,7 +2139,7 @@ void StripWindow::end_drag(bool commit) noexcept {
         bool same = true;
         for (std::size_t i = 0; i < items_.size() && same; ++i) same = items_[i].drag_origin == i;
         if (same || listener_ == nullptr) return;
-        // Next to a tab of the window that did not move: the one after the block, else before it.
+        // Next to a tab of the group that did not move: the one after the block, else before it.
         std::size_t lo = 0;
         std::size_t hi = 0;
         layout_.group_of(first, lo, hi);
@@ -2125,7 +2151,7 @@ void StripWindow::end_drag(bool commit) noexcept {
             neighbour = items_[first - 1].drag_origin;
             before = false;
         } else {
-            return restore_drag_order(); // every tab in view is selected: nothing moved
+            return restore_drag_order(); // the whole group is selected: nothing moved
         }
         listener_->on_strip_reorder_block(drag_moved_, neighbour, before);
         return;

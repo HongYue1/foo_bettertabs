@@ -83,7 +83,14 @@ struct StripItem {
     std::wstring icon_font;
     //! Shown on hover when the label is clipped or empty. Usually the full title.
     std::wstring tooltip;
+    //! 0 = not pinned, 1 = pinned to the start, 2 = pinned to the end. The host hands the tabs in
+    //! groups: start pins first, end pins last. Pinned tabs never go to the overflow chevron.
+    std::uint8_t pin{0};
     [[nodiscard]] bool operator==(const StripItem&) const = default;
+    //! Same text layouts (label and icon); the tooltip and the pin do not matter.
+    [[nodiscard]] bool same_look(const StripItem& o) const noexcept {
+        return label == o.label && icon == o.icon && icon_font == o.icon_font;
+    }
 };
 
 class StripListener {
@@ -138,6 +145,9 @@ public:
     void set_text_options(const StripTextOptions& options) noexcept;
     //! Replaces all tabs. Rebuilds the text layouts of the tabs that changed.
     void set_items(std::span<const StripItem> items, std::size_t active) noexcept;
+    //! The glyph for a pinned tab's icon in the system icon font (a pin), or an emoji pin where the
+    //! icon font has none (Windows 7).
+    [[nodiscard]] static const std::wstring& pin_glyph() noexcept;
     //! Labels only (the offline render test).
     void set_labels(std::span<const std::wstring> labels, std::size_t active) noexcept;
     //! Cheap: invalidates the old and new active tab only (unless the visible range moves).

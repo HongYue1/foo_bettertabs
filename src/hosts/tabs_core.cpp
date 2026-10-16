@@ -24,6 +24,7 @@
 
 #include "../model/colour.h"
 #include "../model/font_size.h"
+#include "../model/tab_order.h"
 #include "../platform/graphics.h"
 #include "../platform/logging.h"
 #include "../platform/perf.h"
@@ -51,6 +52,9 @@ enum TabCommand : unsigned {
     cmd_configure,
     cmd_hide_selected,
     cmd_clear_selection,
+    cmd_pin_start,
+    cmd_pin_end,
+    cmd_unpin,
 };
 constexpr unsigned menu_unhide_base = 3100;
 //! The Appearance submenu (until the Configure dialog in M(c), and kept as quick access after).
@@ -280,6 +284,7 @@ void TabsCore::load(InstanceData&& data) {
         tab->extra = decode_tab_extra(child.extra);
         tabs_.push_back(std::move(tab));
     }
+    group_pinned_tabs(); // a layout written by hand, or by a build that knew no pins
 }
 
 InstanceData TabsCore::snapshot(bool refresh_children) const {
@@ -491,6 +496,10 @@ void TabsCore::rebuild_strip() noexcept {
             item.icon = icon_text(tab.extra.icon);
             if (!item.icon.empty()) item.icon_font = widen(tab.extra.icon_font.c_str());
             if (!settings_.icons_only || item.icon.empty()) item.label = tab.label;
+            item.pin = tab.extra.pin;
+            // A pinned tab without an icon of its own shows a pin, beside its title: icons only
+            // would make all such tabs look the same.
+            if (item.pin != 0 && item.icon.empty() && settings_.pin_icon) item.icon = StripWindow::pin_glyph();
             item.tooltip = tab.label;
             items_.push_back(std::move(item));
         }
@@ -526,6 +535,59 @@ void TabsCore::move_tab(std::size_t from, std::size_t to) noexcept {
     std::unique_ptr<Tab> tab = std::move(tabs_[from]);
     tabs_.erase(tabs_.begin() + static_cast<std::ptrdiff_t>(from));
     tabs_.insert(tabs_.begin() + static_cast<std::ptrdiff_t>(to), std::move(tab));
+    group_pinned_tabs(); // the strip and the menu only move a tab within its group anyway
+    if (core_wnd() != nullptr) rebuild_strip();
+}
+
+void TabsCore::permute_tabs(std::span<const std::size_t> order) {
+    std::vector<std::unique_ptr<Tab>> reordered(order.size());
+    std::uint32_t active = saved_active_;
+    for (std::size_t i = 0; i < order.size(); ++i) {
+        if (order[i] == saved_active_) active = static_cast<std::uint32_t>(i);
+        reordered[i] = std::move(tabs_[order[i]]);
+    }
+    tabs_.swap(reordered);
+    saved_active_ = active;
+}
+
+bool TabsCore::group_pinned_tabs() noexcept {
+    bool grouped = true;
+    for (std::size_t i = 1; i < tabs_.size() && grouped; ++i) {
+        grouped = pin_group(tabs_[i - 1]->extra.pin) <= pin_group(tabs_[i]->extra.pin);
+    }
+    if (grouped) return false;
+    try {
+        std::vector<std::uint8_t> pins;
+        pins.reserve(tabs_.size());
+        for (const auto& tab : tabs_) pins.push_back(tab->extra.pin);
+        permute_tabs(grouped_order(pins));
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+void TabsCore::set_tabs_pin(std::span<Tab* const> targets, std::uint8_t pin) noexcept {
+    if (pin > 2) return;
+    try {
+        std::vector<std::uint8_t> pins;
+        pins.reserve(tabs_.size());
+        for (const auto& tab : tabs_) pins.push_back(tab->extra.pin);
+        bool any = false;
+        for (Tab* tab : targets) {
+            const std::size_t index = index_of(tab); // skips any that went meanwhile
+            if (index == no_index || pins[index] == pin) continue;
+            pins[index] = pin;
+            any = true;
+        }
+        if (!any) return;
+        const std::vector<std::size_t> order = grouped_order(pins);
+        permute_tabs(order);
+        for (std::size_t i = 0; i < tabs_.size(); ++i) tabs_[i]->extra.pin = pins[order[i]];
+    } catch (const std::exception& e) {
+        log::warn(std::string("pinning failed: ") + e.what());
+        return;
+    }
     if (core_wnd() != nullptr) rebuild_strip();
 }
 
@@ -1301,6 +1363,8 @@ Tab* TabsCore::insert_tab(std::size_t index, std::unique_ptr<Tab> tab, bool acti
         return nullptr;
     }
     if (saved_active_ >= index && saved_active_ + 1 < tabs_.size()) ++saved_active_;
+    // Inserted among tabs of another pin group (pinned ones, or into them): into its own group.
+    group_pinned_tabs();
     if (core_wnd() == nullptr) return raw;
     host_prepare(*raw);
     if (!settings_.lazy_children && tab_visible(*raw)) ensure_window(*raw);
@@ -1349,6 +1413,9 @@ void TabsCore::replace_tab(std::size_t index, std::unique_ptr<Tab> tab) noexcept
     if (was_active) active_ = nullptr;
     std::replace(config_tabs_.begin(), config_tabs_.end(), old, raw);
     tabs_[index] = std::move(tab);
+    // A replacement with another pin (Columns UI's layout editor swaps neighbours with two of
+    // these) goes to its own group.
+    group_pinned_tabs();
     if (core_wnd() == nullptr) return;
     host_prepare(*raw);
     if (!settings_.lazy_children && tab_visible(*raw)) ensure_window(*raw);
@@ -1369,12 +1436,12 @@ void TabsCore::reorder_tabs(const std::size_t* order, std::size_t count) noexcep
             if (order[i] >= count || seen[order[i]]) return;
             seen[order[i]] = true;
         }
-        std::vector<std::unique_ptr<Tab>> reordered(count);
-        for (std::size_t i = 0; i < count; ++i) reordered[i] = std::move(tabs_[order[i]]);
-        tabs_ = std::move(reordered);
+        permute_tabs(std::span<const std::size_t>(order, count));
     } catch (...) {
         return;
     }
+    // A host's order cannot take a tab out of its pin group.
+    group_pinned_tabs();
     if (core_wnd() != nullptr) rebuild_strip();
 }
 
@@ -1445,6 +1512,7 @@ void TabsCore::on_strip_reorder_block(std::span<const std::size_t> moved, std::s
     } catch (const std::exception& e) {
         log::warn(std::string("moving tabs failed: ") + e.what());
     }
+    group_pinned_tabs(); // the strip only drags within a group anyway
     rebuild_strip();
 }
 
@@ -1473,6 +1541,27 @@ void TabsCore::show_tab_menu(std::size_t strip_index, POINT screen, bool with_pa
         std::vector<Tab*> hidden;
         if (with_style) {
             AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+            const bool side = settings_.position == StripPosition::left || settings_.position == StripPosition::right;
+            // Greyed while the Configure dialog is open: its OK or Cancel would undo these.
+            const UINT editing = configuring() ? MF_GRAYED : 0;
+            // Pin tab(s): the two ends as radio items, then Unpin.
+            const auto pin_menu = [&](std::uint8_t current, bool any_pinned, bool several) {
+                HMENU sub = CreatePopupMenu();
+                if (sub == nullptr) return;
+                const auto radio = [sub](UINT id, const wchar_t* text, bool on) {
+                    AppendMenuW(sub, MF_STRING | (on ? MF_CHECKED : 0), id, text);
+                    if (!on) return;
+                    MENUITEMINFOW mii{sizeof(mii)};
+                    mii.fMask = MIIM_FTYPE;
+                    mii.fType = MFT_STRING | MFT_RADIOCHECK;
+                    SetMenuItemInfoW(sub, id, FALSE, &mii);
+                };
+                radio(cmd_pin_start, side ? L"Pin to the top" : L"Pin to the left", current == 1);
+                radio(cmd_pin_end, side ? L"Pin to the bottom" : L"Pin to the right", current == 2);
+                AppendMenuW(sub, MF_STRING | (any_pinned ? 0 : MF_GRAYED), cmd_unpin, L"Unpin");
+                AppendMenuW(menu, MF_POPUP | editing, reinterpret_cast<UINT_PTR>(sub),
+                            several ? L"Pin tabs" : L"Pin tab");
+            };
             // Right-click on a tab of a multiple selection: commands for the selection.
             std::vector<Tab*> selected;
             if (clicked != nullptr && strip_.is_selected(strip_index) && strip_.selection_count() >= 2) {
@@ -1487,19 +1576,26 @@ void TabsCore::show_tab_menu(std::size_t strip_index, POINT screen, bool with_pa
                 const UINT all = selected.size() >= snapshot.size() || configuring() ? MF_GRAYED : 0;
                 const std::wstring hide = L"Hide " + std::to_wstring(selected.size()) + L" tabs";
                 AppendMenuW(menu, MF_STRING | all, cmd_hide_selected, hide.c_str());
+                std::uint8_t common = selected.front()->extra.pin;
+                bool any_pinned = false;
+                for (const Tab* t : selected) {
+                    any_pinned = any_pinned || t->extra.pin != 0;
+                    if (t->extra.pin != common) common = 0;
+                }
+                pin_menu(common, any_pinned, true);
                 AppendMenuW(menu, MF_STRING, cmd_clear_selection, L"Clear selection");
                 selected_for_menu_ = std::move(selected);
             } else if (clicked != nullptr) {
-                const bool side =
-                    settings_.position == StripPosition::left || settings_.position == StripPosition::right;
-                // Greyed while the Configure dialog is open: its OK or Cancel would undo these.
-                const UINT editing = configuring() ? MF_GRAYED : 0;
-                const UINT first = strip_index == 0 ? MF_GRAYED : editing;
-                const UINT last = strip_index + 1 >= snapshot.size() ? MF_GRAYED : editing;
+                // Moves stay inside the tab's group: pinned to the start, not pinned, pinned to the end.
+                const int group = pin_group(clicked->extra.pin);
+                const auto other_group = [&](std::size_t si) { return pin_group(tabs_[snapshot[si]]->extra.pin) != group; };
+                const UINT first = strip_index == 0 || other_group(strip_index - 1) ? MF_GRAYED : editing;
+                const UINT last = strip_index + 1 >= snapshot.size() || other_group(strip_index + 1) ? MF_GRAYED : editing;
                 AppendMenuW(menu, MF_STRING | editing, cmd_rename, L"Rename...");
                 AppendMenuW(menu, MF_STRING | (snapshot.size() < 2 ? MF_GRAYED : editing), cmd_hide, L"Hide tab");
                 AppendMenuW(menu, MF_STRING | first, cmd_move_back, side ? L"Move up" : L"Move left");
                 AppendMenuW(menu, MF_STRING | last, cmd_move_forward, side ? L"Move down" : L"Move right");
+                pin_menu(clicked->extra.pin, clicked->extra.pin != 0, false);
             }
             for (const auto& tab : tabs_) {
                 if (tab->extra.hidden) hidden.push_back(tab.get());
@@ -1556,6 +1652,20 @@ void TabsCore::show_tab_menu(std::size_t strip_index, POINT screen, bool with_pa
                 strip_.clear_selection();
                 break;
             case cmd_clear_selection: strip_.clear_selection(); break;
+            case cmd_pin_start:
+            case cmd_pin_end:
+            case cmd_unpin: {
+                const auto pin = static_cast<std::uint8_t>(cmd == cmd_pin_start ? 1 : cmd == cmd_pin_end ? 2 : 0);
+                if (!selected_for_menu_.empty()) {
+                    // By tab: set_tabs_pin skips any that went meanwhile.
+                    set_tabs_pin(selected_for_menu_, pin);
+                    strip_.clear_selection();
+                } else if (valid) {
+                    Tab* const one[] = {tab};
+                    set_tabs_pin(one, pin);
+                }
+                break;
+            }
             default: break;
             }
         } else if (cmd >= menu_tab_base && cmd < menu_cmd_base) {
@@ -1874,7 +1984,7 @@ void TabsCore::preview(const ConfigureState& state) noexcept {
             for (std::size_t i = 0; i < count; ++i) {
                 if (!kept[i]) order.push_back(i);
             }
-            reorder_tabs(order.data(), order.size());
+            permute_tabs(order);
             for (std::size_t i = 0; i < count; ++i) {
                 Tab& tab = *tabs_[i];
                 tab.pending_removal = i >= state.tabs.size();
@@ -1882,6 +1992,8 @@ void TabsCore::preview(const ConfigureState& state) noexcept {
                 tab.extra = state.tabs[i].extra;
                 update_label(tab);
             }
+            // The dialog keeps its list in pin groups; this only catches what it did not.
+            group_pinned_tabs();
         }
         if (core_wnd() == nullptr) return;
         strip_.set_settings(strip_settings());

@@ -177,6 +177,8 @@ struct Settings {
     std::uint16_t follow_stop_tab{no_tab};
     //! Tabs with an icon show only the icon (the title becomes the tooltip).
     bool icons_only{false};
+    //! Pinned tabs without an icon of their own show a pin (TabExtra::pin).
+    bool pin_icon{true};
     //! Ctrl+Tab / Ctrl+Shift+Tab cycle the tabs while focus is inside the container.
     bool ctrl_tab{true};
     //! Longest title in DIPs before it is cut with an ellipsis (and shown whole as a tooltip);

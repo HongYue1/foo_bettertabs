@@ -26,6 +26,7 @@
 #include "fbc/fonts.h"
 
 #include "../../resource.h"
+#include "../model/tab_order.h"
 #include "configure_dialog.h"
 
 namespace bettertabs {
@@ -93,6 +94,7 @@ constexpr Tip tips[] = {
     {IDC_CHIP_STRENGTH, L"How strong the chips' fill is (2-100%)."},
     {IDC_RADIUS, L"Rounding of chips, pills and tabs (0-32 px)."},
     {IDC_ICONS_ONLY, L"Tabs with an icon (Tabs page) show just the icon; the title is the tooltip."},
+    {IDC_PIN_ICON, L"A pinned tab without an icon of its own (Tabs page) shows a pin beside its title."},
     {IDC_INDICATOR, L"How the active tab is marked. Tab: a fill joined to the panel. Outlined tab: the same shape, "
                     L"outlined. Text only: just its brighter title."},
     {IDC_LINE_WIDTH_AUTO, L"Automatic: 2 px for the underline, thinner for the outline."},
@@ -171,6 +173,7 @@ constexpr Tip tips[] = {
                    L"(period)."},
     {IDC_CHARMAP, L"Opens Character Map to copy a Segoe Fluent Icons glyph (or Microsoft's icon list when Character "
                   L"Map is missing)."},
+    {IDC_TAB_PIN, L"Pinned tabs keep to the start or the end of the strip and move only among themselves."},
     {IDC_TAB_HIDDEN, L"The tab leaves the strip; Show hidden tab in the strip menu brings it back."},
     {IDC_TAB_ON_PLAY, L"This tab becomes the active one when playback starts."},
     {IDC_TAB_ON_STOP, L"This tab becomes the active one when playback stops."},
@@ -599,6 +602,8 @@ private:
     void settings_from_controls();
     void update_values();
     void update_enabled();
+    //! The selected tab can move by `delta` (one up or down): not past its pin group.
+    [[nodiscard]] bool can_move(int delta) const;
     //! The Fonts page's rows, from state_.settings.font.
     void show_fonts();
     //! Select, Default and Clear on the Fonts page. False for any other control.
@@ -611,6 +616,8 @@ private:
     void tab_from_controls(int id);
     void update_icon_preview();
     void move_selected(int delta);
+    //! The Pin drop-down: pins or unpins the selected tab, which moves into its new group.
+    void pin_selected();
     //! Removes the selected tab (deleted when the dialog closes with OK).
     void remove_selected();
 
@@ -631,6 +638,9 @@ private:
     void hover_values(const HoverSet& set);
     void hover_enabled(const HoverSet& set);
     int selected_{-1};
+    //! The Pin drop-down's wording: 1 (To the top, To the bottom) for a strip at the left or the
+    //! right, 0 for one at the top or the bottom, -1 before it is filled.
+    int pin_side_{-1};
     HFONT icon_font_{nullptr};
     HFONT emoji_font_{nullptr};
     HWND pages_[page_count]{};
@@ -859,6 +869,7 @@ void ConfigureDialog::settings_to_controls() {
     check(IDC_LAZY, s.lazy_children);
     check(IDC_REMEMBER, s.remember_active);
     check(IDC_ICONS_ONLY, s.icons_only);
+    check(IDC_PIN_ICON, s.pin_icon);
     check(IDC_SWITCH_ANIM, s.animations);
     set_number(IDC_SWITCH_MS, s.switch_ms);
 
@@ -1015,6 +1026,7 @@ void ConfigureDialog::settings_from_controls() {
     s.lazy_children = checked(IDC_LAZY);
     s.remember_active = checked(IDC_REMEMBER);
     s.icons_only = checked(IDC_ICONS_ONLY);
+    s.pin_icon = checked(IDC_PIN_ICON);
     s.animations = checked(IDC_SWITCH_ANIM);
     s.switch_ms = number(IDC_SWITCH_MS);
 
@@ -1135,18 +1147,40 @@ void ConfigureDialog::update_enabled() {
     enable(IDC_AH_ANIM_MS, auto_hide && s.reveal_mode == RevealMode::overlay &&
                                s.show_hide_animation != ShowHideAnimation::none);
 
+    // The Pin drop-down's wording follows the strip's side, as the tab menu's does.
+    const int side = s.position == StripPosition::left || s.position == StripPosition::right ? 1 : 0;
+    if (side != pin_side_) {
+        pin_side_ = side;
+        const auto pin = static_cast<int>(selection(IDC_TAB_PIN));
+        // Order matters: TabExtra::pin.
+        fill_combo(control(IDC_TAB_PIN), {L"Not pinned", side != 0 ? L"To the top" : L"To the left",
+                                          side != 0 ? L"To the bottom" : L"To the right"});
+        select(IDC_TAB_PIN, pin);
+    }
+
     const bool have = selected_ >= 0 && static_cast<std::size_t>(selected_) < state_.tabs.size();
     for (const int id : {IDC_TAB_TITLE, IDC_TAB_TITLE_HELP, IDC_TAB_FORMAT, IDC_TAB_ICON, IDC_CHARMAP,
                          IDC_TAB_HIDDEN, IDC_TAB_ON_PLAY, IDC_TAB_ON_STOP}) {
         enable(id, have);
     }
+    // Pinning moves the tab, which only a live container can follow (as Move up and Remove).
+    enable(IDC_TAB_PIN, live_ && have);
     enable(IDC_REMOVE, live_ && have);
-    enable(IDC_MOVE_UP, live_ && have && selected_ > 0);
-    enable(IDC_MOVE_DOWN, live_ && have && static_cast<std::size_t>(selected_) + 1 < state_.tabs.size());
+    enable(IDC_MOVE_UP, live_ && have && can_move(-1));
+    enable(IDC_MOVE_DOWN, live_ && have && can_move(1));
+}
+
+bool ConfigureDialog::can_move(int delta) const {
+    if (selected_ < 0) return false;
+    const auto from = static_cast<std::size_t>(selected_);
+    const std::size_t to = from + static_cast<std::size_t>(delta); // wraps for -1 at 0
+    return from < state_.tabs.size() && to < state_.tabs.size() &&
+           pin_group(state_.tabs[from].extra.pin) == pin_group(state_.tabs[to].extra.pin);
 }
 
 std::wstring ConfigureDialog::tab_line(const TabEdit& tab) const {
     std::wstring line = tab.panel_name;
+    if (tab.extra.pin != 0) line += L" (pinned)";
     if (tab.extra.hidden) line += L" (hidden)";
     line += L'\t';
     if (tab.extra.use_custom_title) line += to_wide(tab.extra.title);
@@ -1182,6 +1216,7 @@ void ConfigureDialog::tab_to_controls() {
     }
     check(IDC_TAB_FORMAT, e.title_is_format);
     ::SetWindowTextW(control(IDC_TAB_ICON), format_icon(e.icon).c_str());
+    select(IDC_TAB_PIN, selected_ >= 0 ? e.pin : -1);
     check(IDC_TAB_HIDDEN, e.hidden);
     check(IDC_TAB_ON_PLAY, e.show_on_play);
     check(IDC_TAB_ON_STOP, e.show_on_stop);
@@ -1235,12 +1270,38 @@ void ConfigureDialog::update_icon_preview() {
 }
 
 void ConfigureDialog::move_selected(int delta) {
-    if (!live_ || selected_ < 0) return;
+    if (!live_ || !can_move(delta)) return;
     const int target = selected_ + delta;
-    if (target < 0 || static_cast<std::size_t>(target) >= state_.tabs.size()) return;
     std::swap(state_.tabs[static_cast<std::size_t>(selected_)], state_.tabs[static_cast<std::size_t>(target)]);
     fill_tab_list();
     select_tab(target);
+    changed();
+}
+
+void ConfigureDialog::pin_selected() {
+    const LRESULT pin = selection(IDC_TAB_PIN);
+    if (!live_ || selected_ < 0 || static_cast<std::size_t>(selected_) >= state_.tabs.size() || pin < 0 || pin > 2) {
+        return;
+    }
+    std::vector<TabEdit>& tabs = state_.tabs;
+    const auto index = static_cast<std::size_t>(selected_);
+    if (tabs[index].extra.pin == pin) return;
+    tabs[index].extra.pin = static_cast<std::uint8_t>(pin);
+    // To the edge of its new group nearest to where it was, as from the tab menu.
+    std::vector<std::uint8_t> pins;
+    pins.reserve(tabs.size());
+    for (const TabEdit& tab : tabs) pins.push_back(tab.extra.pin);
+    const std::vector<std::size_t> order = grouped_order(pins);
+    std::vector<TabEdit> grouped;
+    grouped.reserve(tabs.size());
+    int at = -1;
+    for (std::size_t i = 0; i < order.size(); ++i) {
+        if (order[i] == index) at = static_cast<int>(i);
+        grouped.push_back(std::move(tabs[order[i]]));
+    }
+    tabs.swap(grouped);
+    fill_tab_list();
+    select_tab(at);
     changed();
 }
 
@@ -1353,6 +1414,9 @@ void ConfigureDialog::on_command(UINT code, int id, CWindow) {
     case IDC_MOVE_UP:
     case IDC_MOVE_DOWN:
         if (code == BN_CLICKED) move_selected(id == IDC_MOVE_UP ? -1 : 1);
+        return;
+    case IDC_TAB_PIN:
+        if (code == CBN_SELCHANGE) pin_selected();
         return;
     case IDC_TAB_LIST:
         if (code == LBN_SELCHANGE) {

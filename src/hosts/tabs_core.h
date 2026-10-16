@@ -171,6 +171,15 @@ protected:
     void set_tab_hidden(Tab* tab, bool hidden) noexcept;
     //! Moves tabs_[from] to position `to`.
     void move_tab(std::size_t from, std::size_t to) noexcept;
+    //! Pins (1 to the start, 2 to the end) or unpins (0) the tabs, each moving to the edge of its
+    //! new group nearest to where it was (grouped_order in tab_order.h).
+    void set_tabs_pin(std::span<Tab* const> tabs, std::uint8_t pin) noexcept;
+    //! new[i] = old[order[i]] for a permutation of tabs_; saved_active_ follows its tab. Throws
+    //! std::bad_alloc only, before anything moved.
+    void permute_tabs(std::span<const std::size_t> order);
+    //! Puts the tabs back in their pin groups when an insert or a host's reorder mixed them
+    //! (an O(n) check otherwise). True if any moved.
+    bool group_pinned_tabs() noexcept;
     //! new[i] = old[order[i]]; anything that is not a permutation is ignored.
     void reorder_tabs(const std::size_t* order, std::size_t count) noexcept;
     void rename_tab(Tab* tab) noexcept;

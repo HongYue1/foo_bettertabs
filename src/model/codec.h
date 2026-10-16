@@ -23,7 +23,7 @@
 //     uint16 version  then fields: uint16 id  uint16 length  bytes
 //       1 title (UTF-8)  2 title is title-format  3 hidden  4 icon code point (uint32)
 //       5 icon font family (UTF-8)  6 use custom title  7 show when playback starts
-//       8 show when playback stops
+//       8 show when playback stops  9 pin (uint8: 0 none, 1 start, 2 end)
 
 #include <cstddef>
 #include <cstdint>
@@ -57,6 +57,9 @@ struct TabExtra {
     //! Follow playback: switch to this tab when playback starts / stops.
     bool show_on_play{false};
     bool show_on_stop{false};
+    //! 0 = not pinned, 1 = pinned to the start of the strip, 2 = to its end. Pinned tabs stay
+    //! on screen when the tabs overflow; the container keeps them at their end of the order.
+    std::uint8_t pin{0};
     std::vector<RawField> unknown;
 
     [[nodiscard]] bool operator==(const TabExtra&) const = default;

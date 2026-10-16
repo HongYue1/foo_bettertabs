@@ -52,6 +52,7 @@
 #define IDC_TINT 1042
 #define IDC_TINT_VALUE 1043
 #define IDC_TRANSPARENT 1044
+#define IDC_PIN_ICON 1045
 #define IDC_TEXT_CUSTOM 1500
 #define IDC_TEXT_HEX 1501
 #define IDC_TEXT_SWATCH 1502
@@ -75,6 +76,7 @@
 #define IDC_TAB_ON_STOP 1060
 #define IDC_REMOVE 1061
 #define IDC_CHARMAP 1062
+#define IDC_TAB_PIN 1063
 
 // Panels, Input, Animation
 #define IDC_WHEEL 1070

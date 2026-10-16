@@ -25,7 +25,8 @@
 - **Titles**: the panel's own name, your text, or title formatting.
 - **Switching** by click, mouse wheel, Ctrl+Tab, the tab list, or automatically when playback
   starts or stops.
-- **Reorder, hide and multi-select** tabs; drag a selection as one block.
+- **Reorder, hide, pin and multi-select** tabs; drag a selection as one block. Pinned tabs stay
+  in view at the start or the end of the strip.
 - **Auto-hide**: the strip shows when the pointer reaches the edge.
 - **Light on resources**: a panel is created the first time its tab is shown, hidden tabs do no
   work, and nothing runs while idle.
@@ -59,7 +60,7 @@ Hover over a setting's label to see what it does and its range.
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab, while the focus is inside the container |
 | Middle click | Nothing, or hide the tab (Input page) |
 | Drag a tab | Reorder; a selected tab brings the whole selection along; Esc cancels |
-| Right-click the strip | Tab list, rename, hide, move, show hidden tab, Appearance, Configure |
+| Right-click the strip | Tab list, rename, hide, move, pin, show hidden tab, Appearance, Configure |
 
 In Default UI layout editing mode, right-click the strip for **Add new tab**, **Paste as new tab**
 and, on a tab, **Replace**, **Copy**, **Rename** and **Remove**. Right-click an element inside for
@@ -71,6 +72,11 @@ and, on a tab, **Replace**, **Copy**, **Rename** and **Remove**. Right-click an 
   is optional per tab (see **Functions** on the Tabs page).
 - **Icons**: enter a code point (such as `E8D6`) or paste a character. Copy Segoe Fluent Icons
   from Character Map and emoji from Win+. (period).
+- **Pinned tabs** keep to the start or the end of the strip (the top or the bottom of a side
+  strip) and stay in view when the other tabs overflow into the chevron. Pin them from the tab
+  menu or on the Tabs page. They move only among themselves: dragging, the menu and Move up/down
+  stop at the edge of the group, and in Columns UI's Layout page a panel moved out of its group
+  goes back to it. A pinned tab without an icon shows a pin (Look page).
 - **Tabs that follow playback**: on the Tabs page, a tab can be shown when playback starts or
   stops.
 - **Size in Columns UI**: the container is at least as large as its largest panel minimum and can

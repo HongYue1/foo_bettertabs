@@ -261,6 +261,7 @@ enum SettingId : std::uint16_t {
     s_chip_colour = 73,
     s_chip_argb = 74,
     s_chip_strength = 75,
+    s_pin_icon = 76,
 };
 
 void write_settings(Writer& w, const Settings& s) {
@@ -340,6 +341,7 @@ void write_settings(Writer& w, const Settings& s) {
     field_u8(w, s_chip_colour, static_cast<std::uint8_t>(s.chip_colour));
     field_u32(w, s_chip_argb, s.chip_argb);
     field_u8(w, s_chip_strength, s.chip_strength);
+    field_u8(w, s_pin_icon, s.pin_icon ? 1 : 0);
 }
 
 //! Returns false for an id this build does not know.
@@ -427,6 +429,7 @@ bool read_setting(Settings& s, std::uint16_t id, std::span<const std::uint8_t> v
     case s_chip_colour: read_enum(v, s.chip_colour, ChipColour::custom); return true;
     case s_chip_argb: read_u32(v, s.chip_argb); return true;
     case s_chip_strength: read_u8(v, s.chip_strength); return true;
+    case s_pin_icon: read_bool(v, s.pin_icon); return true;
     default: return false;
     }
 }
@@ -474,6 +477,7 @@ enum ExtraId : std::uint16_t {
     e_use_custom_title = 6,
     e_show_on_play = 7,
     e_show_on_stop = 8,
+    e_pin = 9,
 };
 
 } // namespace
@@ -589,6 +593,7 @@ Bytes encode_tab_extra(const TabExtra& extra) {
     field_string(w, e_icon_font, extra.icon_font);
     field_u8(w, e_show_on_play, extra.show_on_play ? 1 : 0);
     field_u8(w, e_show_on_stop, extra.show_on_stop ? 1 : 0);
+    field_u8(w, e_pin, extra.pin);
     write_raw_fields(w, extra.unknown);
     return out;
 }
@@ -610,6 +615,10 @@ TabExtra decode_tab_extra(std::span<const std::uint8_t> bytes) {
             break;
         case e_show_on_play: read_bool(v, extra.show_on_play); break;
         case e_show_on_stop: read_bool(v, extra.show_on_stop); break;
+        case e_pin:
+            read_u8(v, extra.pin);
+            if (extra.pin > 2) extra.pin = 0;
+            break;
         default: extra.unknown.push_back(RawField{id, Bytes(v.begin(), v.end())}); break;
         }
     });

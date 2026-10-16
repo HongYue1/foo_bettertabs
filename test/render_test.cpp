@@ -131,7 +131,8 @@ struct Look {
     int width_dip;     // strip length
     StripPosition position{StripPosition::top};
     SideText side{SideText::horizontal};
-    //! 0 labels only, 1 icon + label, 2 icons only.
+    //! 0 labels only, 1 icon + label, 2 icons only, 3 twelve labels with the first and last
+    //! pinned (pin icon).
     int icons{0};
     //! Ctrl+click tabs 3 and 4 (with the active tab 1): the selection look.
     bool select{false};
@@ -175,6 +176,7 @@ int render_dpi(unsigned dpi, HWND parent, NullListener& listener) {
          SideText::horizontal, 0, false, ChipColour::custom, 60, 0xFF203040u},
         {"dark icons", true, Indicator::underline, false, no_index, 560, StripPosition::top, SideText::horizontal, 1},
         {"light icon pill", false, Indicator::pill, false, no_index, 560, StripPosition::top, SideText::horizontal, 1},
+        {"dark pins", true, Indicator::tab_outline, false, no_index, 420, StripPosition::top, SideText::horizontal, 3},
     };
     const std::vector<Look> sides = {
         {"dark left", true, Indicator::underline, false, 1, 260, StripPosition::left, SideText::horizontal},
@@ -189,7 +191,7 @@ int render_dpi(unsigned dpi, HWND parent, NullListener& listener) {
     const int gap = px(8);
     Canvas canvas;
     // Rows of horizontal strips, then the side strips next to each other.
-    canvas.init(px(560) + 2 * gap + px(3 * 160), px(720), 0x808080);
+    canvas.init(px(560) + 2 * gap + px(3 * 160), px(800), 0x808080);
 
     int failures = 0;
     int y = gap;
@@ -233,6 +235,14 @@ int render_dpi(unsigned dpi, HWND parent, NullListener& listener) {
         strip.set_font(font);
         if (look.icons == 0) {
             strip.set_labels(labels, 1);
+        } else if (look.icons == 3) {
+            std::vector<StripItem> items(2 * labels.size());
+            for (std::size_t i = 0; i < items.size(); ++i) items[i].label = labels[i % labels.size()];
+            items.front().pin = 1;
+            items.front().icon = StripWindow::pin_glyph();
+            items.back().pin = 2;
+            items.back().icon = StripWindow::pin_glyph();
+            strip.set_items(items, 7);
         } else {
             std::vector<StripItem> items(labels.size());
             for (std::size_t i = 0; i < items.size(); ++i) {
@@ -246,6 +256,24 @@ int render_dpi(unsigned dpi, HWND parent, NullListener& listener) {
         const int w = horizontal ? px(look.width_dip) : strip.thickness();
         const int h = horizontal ? strip.thickness() : px(look.width_dip);
         SetWindowPos(strip.hwnd(), nullptr, 0, 0, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+        if (look.icons == 3) {
+            // The strip overflows; the pinned tabs stay shown, the active one scrolls in.
+            const RECT first = strip.tab_bounds(0);
+            const RECT last = strip.tab_bounds(strip.item_count() - 1);
+            const RECT active = strip.tab_bounds(7);
+            if (IsRectEmpty(&first) != FALSE || IsRectEmpty(&last) != FALSE || IsRectEmpty(&active) != FALSE) {
+                std::printf("  %-22s pinned or active tab not shown\n", look.name);
+                ++failures;
+            }
+            // Tab 6 has tab 0's label without the pin icon.
+            const RECT twin = strip.tab_bounds(6);
+            const int pinned_w = first.right - first.left;
+            const int twin_w = twin.right - twin.left;
+            if (IsRectEmpty(&twin) == FALSE && pinned_w <= twin_w) {
+                std::printf("  %-22s pin icon missing (%d <= %d px)\n", look.name, pinned_w, twin_w);
+                ++failures;
+            }
+        }
         if (look.select) {
             for (const std::size_t i : {std::size_t{3}, std::size_t{4}}) {
                 const RECT r = strip.tab_bounds(i);

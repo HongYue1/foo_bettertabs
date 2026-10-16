@@ -4,8 +4,8 @@
 
 - Build: `cmd //c build.bat Release x64` and `cmd //c build.bat Release Win32`. Read
   `build.log` / `build-Win32.log`. The build fails on post-Windows 7 imports on purpose.
-- Tests: `cd test && cmd //c build_tests.bat` (codec, strip layout, strip render, WM_SHOWWINDOW,
-  z-order, paint on show). Results in `test/tests.out`; every EXIT code must be 0.
+- Tests: `cd test && cmd //c build_tests.bat` (codec, tab order, strip layout, strip render,
+  WM_SHOWWINDOW, z-order, paint on show). Results in `test/tests.out`; every EXIT code must be 0.
 - Package: `cmd //c package.bat` -> `dist/foo_bettertabs.fb2k-component` (x86 at the root, x64
   in `x64/`) and `dist/symbols/*.pdb`. Version in `src/version.h`.
 - Cover colour and contrast come from `../fb2k-common` (shared with Enhanced Playlist Tabs, Media
@@ -77,6 +77,23 @@ one. Default UI leaves `layout` unset (falls back to the panel background).
   while capturing); the timer runs only while dragging.
 - The strip background is exactly the host background (no dark-mode lift).
 - Tab / outlined-tab indicators share `tab_shape()` with Enhanced Playlist Tabs; keep them in sync.
+
+### Pinned tabs
+
+- `TabExtra::pin`: 0 none, 1 the start (left or top), 2 the end. `tabs_` is always in pin groups
+  (start pins, unpinned, end pins): `group_pinned_tabs` puts them back after a load, an insert, a
+  replace and a host's reorder. Columns UI's Layout page swaps two neighbours with two
+  `replace_panel` calls, and each regroups, so a panel can't leave its group there.
+- Pinning changes the pins and sorts by group (`grouped_order` in `src/model/tab_order.h`, a
+  stable sort). The tabs were grouped, so that moves each changed tab no further than the edge of
+  its new group nearest to where it was. The tab menu and the Configure dialog's Pin drop-down do
+  the same.
+- Moves stay in the group: the tab menu, strip drags (`StripLayout::group_of`) and Move up/down
+  in the dialog. The strip keeps pinned tabs in view when the others overflow
+  (`StripLayoutInput::pinned_start`/`pinned_end`); a pinned tab without an icon gets
+  `StripWindow::pin_glyph()` unless `Settings::pin_icon` is off.
+- The Pin drop-down needs a live container, like Move up and Remove: pinning reorders the tabs,
+  which the dialog from Columns UI's Layout page (no window yet) can't do.
 
 ### Title formatting without a track
 
@@ -181,10 +198,12 @@ in dark mode (fixed in 0.6.1).
 
 - `codec_test`: settings and tabs survive a round trip, fields from newer versions are kept, and
   damaged data falls back to defaults.
-- `layout_test`: tab positions for each width mode and alignment, and overflow.
+- `order_test`: pin groups (`src/model/tab_order.h`): where pinning and unpinning move a tab.
+- `layout_test`: tab positions for each width mode and alignment, overflow, and pinned tabs that
+  stay in view.
 - `render_test`: renders the strip offline, times it, counts allocations in the paint path and
   writes PNGs to `test\out\`. Also checks multi-select and block drag (reorder report, Esc cancel,
-  clearing the selection).
+  clearing the selection), and that pinned tabs stay in view with their pin.
 - `showwindow_test`, `zorder_test`: the window messages the tab switching relies on.
 - `paint_test`: a panel shown by a tab switch gets `WM_PAINT` in a host window that its child
   covers, in a message loop that peeks like foobar2000's.
@@ -203,6 +222,7 @@ The cover colour and contrast code has its own tests in `fb2k-common\test\`.
 | `src/model/settings.cpp`, `codec.cpp` | Settings and their storage |
 | `src/model/cover_accent.h`, `colour.h` | Accent colour from the cover (forwarders to `fb2k-common`) |
 | `src/model/font_size.h` | Point size behind a GDI font height (Fonts page Default) |
+| `src/model/tab_order.h` | Pin groups: where pinned tabs go |
 | `src/strip/strip_window.cpp` | The strip: drawing, input, tooltips |
 | `src/strip/strip_layout.cpp` | Tab positions and overflow |
 | `src/strip/hot_zone.cpp` | The auto-hide hot zone |

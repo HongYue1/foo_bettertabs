@@ -127,8 +127,7 @@ public:
         }
         for (std::size_t i = 0; i < count_; ++i) {
             const Move& m = moves_[i];
-            SetWindowPos(m.wnd, nullptr, m.rc.left, m.rc.top, m.rc.right - m.rc.left, m.rc.bottom - m.rc.top,
-                         m.flags);
+            SetWindowPos(m.wnd, nullptr, m.rc.left, m.rc.top, m.rc.right - m.rc.left, m.rc.bottom - m.rc.top, m.flags);
         }
         count_ = 0;
     }
@@ -155,7 +154,6 @@ bool pick_colour(std::uint32_t& argb) noexcept {
     argb = 0xFF000000u | colour::rgb_from_colorref(cc.rgbResult);
     return true;
 }
-
 
 // ---------------------------------------------------------------------------------------------
 // Process-wide helpers, alive while at least one container has a window: one playback callback
@@ -426,8 +424,7 @@ bool format_playing(const titleformat_object::ptr& script, pfc::string8& text) {
 
 //! Compiles `text` into `script` unless `script` is from it already (`source`): once per text.
 //! Text that does not compile runs as `fallback`.
-void compile_once(titleformat_object::ptr& script, std::string& source, const std::string& text,
-                  const char* fallback) {
+void compile_once(titleformat_object::ptr& script, std::string& source, const std::string& text, const char* fallback) {
     if (script.is_valid() && source == text) return;
     script.release();
     source.clear();
@@ -522,7 +519,6 @@ void TabsCore::conditions_changed(Tab* target) noexcept {
     layout();
     limits_changed();
 }
-
 
 bool TabsCore::tab_visible(const Tab& tab) const noexcept {
     return !tab.extra.hidden && !tab.condition_hidden && !tab.pending_removal && host_present(tab);
@@ -795,8 +791,8 @@ void TabsCore::activate(Tab* next, bool from_user) noexcept {
     const std::uint64_t t_start = measure ? perf::now() : 0;
 
     const HWND focus = GetFocus();
-    const bool focus_in_old = old != nullptr && old->wnd != nullptr && focus != nullptr &&
-                              (focus == old->wnd || IsChild(old->wnd, focus));
+    const bool focus_in_old =
+        old != nullptr && old->wnd != nullptr && focus != nullptr && (focus == old->wnd || IsChild(old->wnd, focus));
 
     const bool created = next != nullptr && next->wnd == nullptr;
     if (next != nullptr) ensure_window(*next);
@@ -858,8 +854,8 @@ void TabsCore::activate(Tab* next, bool from_user) noexcept {
         perf::PaintStats strip_stats;
         strip_.take_paint_stats(strip_stats);
         pfc::string_formatter f;
-        f << "switch to \"" << narrow(next->label) << "\" (" << pfc::format_uint(tabs_.size()) << " tabs): "
-          << pfc::format_float(perf::elapsed_ms(t_start, t_switched), 0, 3) << " ms";
+        f << "switch to \"" << narrow(next->label) << "\" (" << pfc::format_uint(tabs_.size())
+          << " tabs): " << pfc::format_float(perf::elapsed_ms(t_start, t_switched), 0, 3) << " ms";
         if (created) f << " incl. create " << pfc::format_float(perf::elapsed_ms(t_start, t_created), 0, 3) << " ms";
         f << ", to first paint " << pfc::format_float(perf::elapsed_ms(t_start, t_painted), 0, 3) << " ms";
         if (strip_stats.paints != 0) {
@@ -878,8 +874,8 @@ void TabsCore::activate(Tab* next, bool from_user) noexcept {
                   << pfc::format_float(strip_stats.worst_draw_ms, 0, 3) << ", EndDraw "
                   << pfc::format_float(strip_stats.worst_flush_ms, 0, 3) << ", copy "
                   << pfc::format_float(strip_stats.worst_blit_ms, 0, 3) << ", "
-                  << pfc::format_uint(strip_stats.worst_area) << " px" << (strip_stats.worst_switching ? ", animating" : "")
-                  << ")";
+                  << pfc::format_uint(strip_stats.worst_area) << " px"
+                  << (strip_stats.worst_switching ? ", animating" : "") << ")";
             }
             f << ", " << pfc::format_uint(strip_stats.pixels) << " px, "
               << pfc::format_uint(strip_stats.allocating_paints) << " allocating";
@@ -1129,7 +1125,8 @@ bool TabsCore::core_message(HWND wnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT& r
             break;
         case wm_paint_shown_panel:
             paint_posted_ = false;
-            if (active_ != nullptr && active_->wnd != nullptr && IsWindowVisible(wnd)) invalidate_shown_panel(active_->wnd);
+            if (active_ != nullptr && active_->wnd != nullptr && IsWindowVisible(wnd))
+                invalidate_shown_panel(active_->wnd);
             return true;
         case WM_GETMINMAXINFO: {
             auto* mmi = reinterpret_cast<MINMAXINFO*>(lp);
@@ -1145,7 +1142,8 @@ bool TabsCore::core_message(HWND wnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT& r
         // Our own erase only reaches the area no child covers (WS_CLIPCHILDREN).
         // DrawThemeParentBackground (the transparent strip) sends both, WM_PRINTCLIENT with
         // PRF_CLIENT only: answering just the erase asks our parent once.
-        case WM_ERASEBKGND: paint_background(reinterpret_cast<HDC>(wp));
+        case WM_ERASEBKGND:
+            paint_background(reinterpret_cast<HDC>(wp));
             result = 1;
             return true;
         case WM_PRINTCLIENT:
@@ -1196,7 +1194,7 @@ void TabsCore::on_create(HWND wnd) noexcept {
     // Per-step timings for the log line (startup investigation, 0.3.1). Panel creation inside a
     // step is excluded from it, so each number is this component's own time.
     constexpr std::size_t step_count = 8;
-    static constexpr const char* step_names[step_count] = {"shared", "strip", "cover",  "colours",
+    static constexpr const char* step_names[step_count] = {"shared", "strip",   "cover",  "colours",
                                                            "font",   "objects", "layout", "activate"};
     double steps[step_count]{};
     std::uint64_t t_step = t_start;
@@ -1261,8 +1259,8 @@ void TabsCore::on_create(HWND wnd) noexcept {
                   << pfc::format_float(st.window_ms, 0, 3) << " (to WM_NCCREATE "
                   << pfc::format_float(st.to_nccreate_ms, 0, 3) << ", to WM_CREATE "
                   << pfc::format_float(st.to_create_ms, 0, 3) << ", after "
-                  << pfc::format_float(st.after_create_ms, 0, 3) << "), state "
-                  << pfc::format_float(st.state_ms, 0, 3) << ", text " << pfc::format_float(st.text_ms, 0, 3) << "]";
+                  << pfc::format_float(st.after_create_ms, 0, 3) << "), state " << pfc::format_float(st.state_ms, 0, 3)
+                  << ", text " << pfc::format_float(st.text_ms, 0, 3) << "]";
             }
         }
         char warm[32]{};
@@ -1477,7 +1475,6 @@ void TabsCore::apply_settings() noexcept {
     ah_evaluate();
 }
 
-
 // ---------------------------------------------------------------------------------------------
 // Editing the tabs (the hosts' insert, remove and replace).
 
@@ -1575,7 +1572,6 @@ void TabsCore::reorder_tabs(const std::size_t* order, std::size_t count) noexcep
     if (core_wnd() != nullptr) rebuild_strip();
 }
 
-
 // ---------------------------------------------------------------------------------------------
 // Strip intents.
 
@@ -1613,8 +1609,7 @@ void TabsCore::on_strip_reorder(std::size_t from, std::size_t to) noexcept {
     }
 }
 
-void TabsCore::on_strip_reorder_block(std::span<const std::size_t> moved, std::size_t neighbour,
-                                      bool before) noexcept {
+void TabsCore::on_strip_reorder_block(std::span<const std::size_t> moved, std::size_t neighbour, bool before) noexcept {
     // `moved` and `neighbour` index visible_, which still holds the order before the drag.
     try {
         if (neighbour >= visible_.size()) return rebuild_strip();
@@ -1646,8 +1641,7 @@ void TabsCore::on_strip_reorder_block(std::span<const std::size_t> moved, std::s
     rebuild_strip();
 }
 
-void TabsCore::show_tab_menu(std::size_t strip_index, POINT screen, bool with_panel_items,
-                                  bool with_style) noexcept {
+void TabsCore::show_tab_menu(std::size_t strip_index, POINT screen, bool with_panel_items, bool with_style) noexcept {
     const HWND self = core_wnd();
     if (self == nullptr) return;
     const auto keep_alive = host_keep_alive();
@@ -1659,8 +1653,8 @@ void TabsCore::show_tab_menu(std::size_t strip_index, POINT screen, bool with_pa
         for (std::size_t s = 0; s < snapshot.size(); ++s) {
             const Tab* tab = tabs_[snapshot[s]].get();
             const std::wstring text = menu_text(tab->label.empty() ? std::wstring(L"(untitled)") : tab->label);
-            AppendMenuW(menu, MF_STRING | (tab == active_ ? MF_CHECKED : 0),
-                        menu_tab_base + static_cast<UINT>(s), text.c_str());
+            AppendMenuW(menu, MF_STRING | (tab == active_ ? MF_CHECKED : 0), menu_tab_base + static_cast<UINT>(s),
+                        text.c_str());
         }
         bool child_menu = false;
         if (with_panel_items && clicked != nullptr && clicked->wnd != nullptr) {
@@ -1718,9 +1712,12 @@ void TabsCore::show_tab_menu(std::size_t strip_index, POINT screen, bool with_pa
             } else if (clicked != nullptr) {
                 // Moves stay inside the tab's group: pinned to the start, not pinned, pinned to the end.
                 const int group = pin_group(clicked->extra.pin);
-                const auto other_group = [&](std::size_t si) { return pin_group(tabs_[snapshot[si]]->extra.pin) != group; };
+                const auto other_group = [&](std::size_t si) {
+                    return pin_group(tabs_[snapshot[si]]->extra.pin) != group;
+                };
                 const UINT first = strip_index == 0 || other_group(strip_index - 1) ? MF_GRAYED : editing;
-                const UINT last = strip_index + 1 >= snapshot.size() || other_group(strip_index + 1) ? MF_GRAYED : editing;
+                const UINT last =
+                    strip_index + 1 >= snapshot.size() || other_group(strip_index + 1) ? MF_GRAYED : editing;
                 AppendMenuW(menu, MF_STRING | editing, cmd_rename, L"Rename...");
                 AppendMenuW(menu, MF_STRING | (snapshot.size() < 2 ? MF_GRAYED : editing), cmd_hide, L"Hide tab");
                 AppendMenuW(menu, MF_STRING | first, cmd_move_back, side ? L"Move up" : L"Move left");
@@ -1745,8 +1742,8 @@ void TabsCore::show_tab_menu(std::size_t strip_index, POINT screen, bool with_pa
             append_style_menu(menu);
             AppendMenuW(menu, MF_STRING, cmd_configure, L"Configure...");
         }
-        const UINT cmd = static_cast<UINT>(TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_NONOTIFY | TPM_RETURNCMD,
-                                                          screen.x, screen.y, 0, self, nullptr));
+        const UINT cmd = static_cast<UINT>(
+            TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_NONOTIFY | TPM_RETURNCMD, screen.x, screen.y, 0, self, nullptr));
         DestroyMenu(menu);
         menu = nullptr;
         if (cmd >= menu_panel_base) {
@@ -1908,15 +1905,14 @@ void TabsCore::append_style_menu(HMENU menu) const noexcept {
         AppendMenuW(m, MF_STRING | grey | (s.align == TabAlign::end ? MF_CHECKED : 0), style_align_end,
                     L"Align to end");
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(m, MF_STRING | (s.chevron_position == ChevronPosition::start ? MF_CHECKED : 0),
-                    style_chevron_start, L"Overflow chevron at the start");
+        AppendMenuW(m, MF_STRING | (s.chevron_position == ChevronPosition::start ? MF_CHECKED : 0), style_chevron_start,
+                    L"Overflow chevron at the start");
         AppendMenuW(m, MF_STRING | (s.shrink_titles ? MF_CHECKED : 0), style_shrink_titles,
                     L"Shorten titles before showing the chevron");
     }
     if (HMENU m = sub(L"Show strip"); m != nullptr) {
         radio(m, style_show_always, L"Always", s.visibility == StripVisibility::always);
-        radio(m, style_show_two_or_more, L"Only with two or more tabs",
-              s.visibility == StripVisibility::two_or_more);
+        radio(m, style_show_two_or_more, L"Only with two or more tabs", s.visibility == StripVisibility::two_or_more);
         radio(m, style_show_auto_hide, L"Auto-hide", s.visibility == StripVisibility::auto_hide);
     }
     // Greyed while the Configure dialog is open: its OK or Cancel would undo these.
@@ -1992,10 +1988,10 @@ bool TabsCore::run_configure(HWND parent, bool modeless) {
     original.highlight_name = host_highlight_name();
     try {
         // As refresh_colours decides it: a custom background has its own lightness.
-        original.dark = settings_.strip_background == StripBackground::custom
-                            ? colour::lightness(settings_.background_argb & 0xFFFFFFu) <
-                                  colour::light_background_lightness
-                            : host_colours().dark;
+        original.dark =
+            settings_.strip_background == StripBackground::custom
+                ? colour::lightness(settings_.background_argb & 0xFFFFFFu) < colour::light_background_lightness
+                : host_colours().dark;
     } catch (...) {
     }
     try {
@@ -2201,7 +2197,8 @@ void TabsCore::ah_update_mode() noexcept {
     hot_zone_.set_colour(background_);
     hot_zone_.set_transparent(settings_.transparent_background);
     const bool want_layered = settings_.reveal_mode == RevealMode::overlay && hot_zone_.layered();
-    if (!strip_.set_layered(want_layered) && want_layered) log::warn("auto-hide: the strip could not be layered; pushing the panel instead");
+    if (!strip_.set_layered(want_layered) && want_layered)
+        log::warn("auto-hide: the strip could not be layered; pushing the panel instead");
     if (settings_.show_hide_animation == ShowHideAnimation::none || !ah_overlay()) {
         KillTimer(self, timer_ah_frame);
         ah_animating_ = false;
@@ -2236,8 +2233,8 @@ void TabsCore::ah_raise() noexcept {
 // SetParent puts the window on top of its new siblings, and nothing tells the parent: no
 // message, no EVENT_OBJECT_REORDER (test/zorder_test.cpp). Visualisations with their own
 // fullscreen mode may reparent their window to a monitor-sized popup and back, which left it
-// over the hot zone, so the strip could no longer be revealed. EVENT_OBJECT_PARENTCHANGE does report it. One out-of-context hook for
-// the process, only while some container has a hot zone; the callback runs from our message
+// over the hot zone, so the strip could no longer be revealed. EVENT_OBJECT_PARENTCHANGE does report it. One
+// out-of-context hook for the process, only while some container has a hot zone; the callback runs from our message
 // loop after the reparenting call has returned.
 namespace {
 HWINEVENTHOOK g_parent_watch = nullptr;
@@ -2250,9 +2247,9 @@ void TabsCore::ah_sync_parent_watch() noexcept {
     bool wanted = false;
     for (const TabsCore* core : live()) wanted = wanted || core->hot_zone_.hwnd() != nullptr;
     if (wanted && g_parent_watch == nullptr) {
-        g_parent_watch = SetWinEventHook(EVENT_OBJECT_PARENTCHANGE, EVENT_OBJECT_PARENTCHANGE, nullptr,
-                                         &TabsCore::ah_on_parent_change, GetCurrentProcessId(), 0,
-                                         WINEVENT_OUTOFCONTEXT);
+        g_parent_watch =
+            SetWinEventHook(EVENT_OBJECT_PARENTCHANGE, EVENT_OBJECT_PARENTCHANGE, nullptr,
+                            &TabsCore::ah_on_parent_change, GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
         if (g_parent_watch == nullptr) log::warn("auto-hide: could not watch for panels being reparented");
     } else if (!wanted && g_parent_watch != nullptr) {
         UnhookWinEvent(g_parent_watch);
@@ -2402,6 +2399,5 @@ void TabsCore::on_hot_zone(bool, bool clicked) noexcept {
     }
     ah_evaluate();
 }
-
 
 } // namespace bettertabs

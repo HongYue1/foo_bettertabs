@@ -44,9 +44,7 @@ void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
     return counted(std::malloc(at_least_one(size)));
 }
 
-void* operator new[](std::size_t size, const std::nothrow_t& tag) noexcept {
-    return ::operator new(size, tag);
-}
+void* operator new[](std::size_t size, const std::nothrow_t& tag) noexcept { return ::operator new(size, tag); }
 
 void operator delete(void* pointer) noexcept { std::free(pointer); }
 void operator delete[](void* pointer) noexcept { std::free(pointer); }
@@ -61,28 +59,19 @@ void* operator new(std::size_t size, std::align_val_t alignment) {
     return counted(pointer);
 }
 
-void* operator new[](std::size_t size, std::align_val_t alignment) {
-    return ::operator new(size, alignment);
-}
+void* operator new[](std::size_t size, std::align_val_t alignment) { return ::operator new(size, alignment); }
 
 void* operator new(std::size_t size, std::align_val_t alignment, const std::nothrow_t&) noexcept {
     return counted(_aligned_malloc(at_least_one(size), static_cast<std::size_t>(alignment)));
 }
 
-void* operator new[](std::size_t size, std::align_val_t alignment,
-                     const std::nothrow_t& tag) noexcept {
+void* operator new[](std::size_t size, std::align_val_t alignment, const std::nothrow_t& tag) noexcept {
     return ::operator new(size, alignment, tag);
 }
 
 void operator delete(void* pointer, std::align_val_t) noexcept { _aligned_free(pointer); }
 void operator delete[](void* pointer, std::align_val_t) noexcept { _aligned_free(pointer); }
 void operator delete(void* pointer, std::size_t, std::align_val_t) noexcept { _aligned_free(pointer); }
-void operator delete[](void* pointer, std::size_t, std::align_val_t) noexcept {
-    _aligned_free(pointer);
-}
-void operator delete(void* pointer, std::align_val_t, const std::nothrow_t&) noexcept {
-    _aligned_free(pointer);
-}
-void operator delete[](void* pointer, std::align_val_t, const std::nothrow_t&) noexcept {
-    _aligned_free(pointer);
-}
+void operator delete[](void* pointer, std::size_t, std::align_val_t) noexcept { _aligned_free(pointer); }
+void operator delete(void* pointer, std::align_val_t, const std::nothrow_t&) noexcept { _aligned_free(pointer); }
+void operator delete[](void* pointer, std::align_val_t, const std::nothrow_t&) noexcept { _aligned_free(pointer); }

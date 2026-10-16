@@ -249,7 +249,6 @@ void TabsContainer::export_config(stream_writer* writer, abort_callback& abort) 
     writer->write(bytes.data(), bytes.size(), abort);
 }
 
-
 void TabsContainer::import_config(stream_reader* reader, t_size size, abort_callback& abort) {
     InstanceData data = decode_instance(read_all(reader, size, abort));
     std::vector<uie::window_ptr> objects(data.children.size());
@@ -631,12 +630,11 @@ bool TabsContainer::is_point_ours(HWND wnd_point, const POINT& pt_screen,
 }
 
 bool TabsContainer::get_config_item_supported(t_size, const GUID& type) const {
-    return type == uie::splitter_window::bool_use_custom_title ||
-           type == uie::splitter_window::string_custom_title || type == uie::splitter_window::bool_hidden;
+    return type == uie::splitter_window::bool_use_custom_title || type == uie::splitter_window::string_custom_title ||
+           type == uie::splitter_window::bool_hidden;
 }
 
-bool TabsContainer::get_config_item(t_size index, const GUID& type, stream_writer* out,
-                                    abort_callback& abort) const {
+bool TabsContainer::get_config_item(t_size index, const GUID& type, stream_writer* out, abort_callback& abort) const {
     if (index >= tabs_.size()) return false;
     const Tab& tab = *tabs_[index];
     if (type == uie::splitter_window::bool_use_custom_title) {
@@ -654,8 +652,7 @@ bool TabsContainer::get_config_item(t_size index, const GUID& type, stream_write
     return false;
 }
 
-bool TabsContainer::set_config_item(t_size index, const GUID& type, stream_reader* source,
-                                    abort_callback& abort) {
+bool TabsContainer::set_config_item(t_size index, const GUID& type, stream_reader* source, abort_callback& abort) {
     if (index >= tabs_.size()) return false;
     Tab& tab = *tabs_[index];
     if (type == uie::splitter_window::bool_use_custom_title) {

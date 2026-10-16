@@ -76,7 +76,7 @@ enum class PlaybackEvent : std::uint8_t {
     started,   //!< the first track of playback the user started is open
     new_track, //!< any other track: the next one of a playlist, the session resumed at startup
     stopped,
-    title,     //!< the playing track changed otherwise: paused, its tags edited, a stream title
+    title, //!< the playing track changed otherwise: paused, its tags edited, a stream title
 };
 
 //! The host's own colours, before Better Tabs' settings are applied.

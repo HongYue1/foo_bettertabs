@@ -32,8 +32,8 @@ int main() {
     wc.lpfnWndProc = proc;
     wc.lpszClassName = L"swtest";
     RegisterClassW(&wc);
-    HWND top = CreateWindowExW(0, L"swtest", L"", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 200, 200, nullptr,
-                               nullptr, nullptr, nullptr);
+    HWND top = CreateWindowExW(0, L"swtest", L"", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 200, 200, nullptr, nullptr,
+                               nullptr, nullptr);
     g_count = 0;
     g_lp = -1;
     int bad = 0;

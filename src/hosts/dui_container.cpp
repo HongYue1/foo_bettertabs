@@ -126,9 +126,7 @@ struct DuiTab : Tab {
 [[nodiscard]] DuiTab& dui(Tab& tab) noexcept { return static_cast<DuiTab&>(tab); }
 [[nodiscard]] const DuiTab& dui(const Tab& tab) noexcept { return static_cast<const DuiTab&>(tab); }
 
-class DuiContainer : public ui_element_instance,
-                     public TabsCore,
-                     private ui_element_helpers::ui_element_edit_tools {
+class DuiContainer : public ui_element_instance, public TabsCore, private ui_element_helpers::ui_element_edit_tools {
 public:
     explicit DuiContainer(ui_element_instance_callback::ptr callback) : callback_(std::move(callback)) {}
     ~DuiContainer() {
@@ -297,9 +295,9 @@ void DuiContainer::initialize(HWND parent, const ui_element_config::ptr& cfg) {
         atom = RegisterClassExW(&wc);
         if (atom == 0) throw std::runtime_error("could not register the container window class");
     }
-    const HWND wnd = CreateWindowExW(WS_EX_CONTROLPARENT, window_class, L"",
-                                     WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 0, 0, parent, nullptr,
-                                     core_api::get_my_instance(), this);
+    const HWND wnd =
+        CreateWindowExW(WS_EX_CONTROLPARENT, window_class, L"", WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 0,
+                        0, parent, nullptr, core_api::get_my_instance(), this);
     if (wnd == nullptr) throw std::runtime_error("could not create the container window");
 }
 
@@ -749,7 +747,8 @@ void DuiContainer::edit_mode_context_menu_build(const POINT&, bool from_keyboard
     AppendMenuW(menu, MF_STRING | editing, base + edit_add, L"Add new tab...");
     AppendMenuW(menu, MF_STRING | (can_paste ? editing : MF_GRAYED), base + edit_paste, L"Paste as new tab");
     if (edit_menu_tab_ != nullptr) {
-        const std::wstring name = menu_text(edit_menu_tab_->label.empty() ? edit_menu_tab_->name : edit_menu_tab_->label);
+        const std::wstring name =
+            menu_text(edit_menu_tab_->label.empty() ? edit_menu_tab_->name : edit_menu_tab_->label);
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, (L"Tab: " + name).c_str());
         AppendMenuW(menu, MF_STRING | editing, base + edit_replace, L"Replace tab's element...");
@@ -788,8 +787,7 @@ void DuiContainer::edit_mode_context_menu_command(const POINT&, bool, unsigned i
     }
 }
 
-void DuiContainer::host_edit_mode_context_menu_build(unsigned id, const POINT&, bool, HMENU menu,
-                                                     unsigned& id_base) {
+void DuiContainer::host_edit_mode_context_menu_build(unsigned id, const POINT&, bool, HMENU menu, unsigned& id_base) {
     const DuiTab* tab = by_serial(id);
     const UINT editing = tab == nullptr || configuring() ? MF_GRAYED : 0;
     AppendMenuW(menu, MF_STRING | editing, id_base + child_rename, L"Rename tab...");

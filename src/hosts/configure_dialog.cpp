@@ -36,15 +36,17 @@ namespace {
 
 constexpr int page_count = 10;
 //! In tab order, with their tab names.
-constexpr int page_ids[page_count] = {IDD_PAGE_STRIP,  IDD_PAGE_LOOK,      IDD_PAGE_HOVER,  IDD_PAGE_COLOURS,
-                                      IDD_PAGE_FONTS,  IDD_PAGE_TABS,      IDD_PAGE_ANIMATION,
-                                      IDD_PAGE_PANELS, IDD_PAGE_INPUT,     IDD_PAGE_VISIBILITY};
-constexpr const wchar_t* page_names[page_count] = {L"Strip", L"Look", L"Hover",     L"Colours", L"Fonts",
-                                                   L"Tabs",  L"Animation", L"Panels", L"Input", L"Visibility"};
+constexpr int page_ids[page_count] = {IDD_PAGE_STRIP, IDD_PAGE_LOOK,      IDD_PAGE_HOVER,     IDD_PAGE_COLOURS,
+                                      IDD_PAGE_FONTS, IDD_PAGE_TABS,      IDD_PAGE_ANIMATION, IDD_PAGE_PANELS,
+                                      IDD_PAGE_INPUT, IDD_PAGE_VISIBILITY};
+constexpr const wchar_t* page_names[page_count] = {L"Strip", L"Look",      L"Hover",  L"Colours", L"Fonts",
+                                                   L"Tabs",  L"Animation", L"Panels", L"Input",   L"Visibility"};
 //! Where an automatic line width's edit rests (the width it draws at 96 DPI).
 [[nodiscard]] int auto_line_width(bool outline) noexcept { return outline ? 1 : 2; }
 //! Where a hover fill slider rests while Automatic is ticked.
-[[nodiscard]] int auto_hover_fill_for(bool active) noexcept { return active ? auto_active_hover_fill : auto_hover_fill; }
+[[nodiscard]] int auto_hover_fill_for(bool active) noexcept {
+    return active ? auto_active_hover_fill : auto_hover_fill;
+}
 
 //! Tooltips: a control's tip also shows on its label (the static before it, ending in a colon).
 //! Ranges, what 0 or Automatic means, and anything not clear at first glance live here, so the
@@ -55,7 +57,8 @@ struct Tip {
 };
 constexpr const wchar_t* tip_hex = L"The colour as hex RRGGBB. Click the swatch to pick one.";
 constexpr const wchar_t* tip_swatch = L"Pick a colour.";
-constexpr const wchar_t* tip_hover_colour = L"Text colour: a neutral wash. Accent colour: the accent from the Colours page.";
+constexpr const wchar_t* tip_hover_colour =
+    L"Text colour: a neutral wash. Accent colour: the accent from the Colours page.";
 constexpr const wchar_t* tip_hover_fill_auto = L"Automatic: 18% on the other tabs, 23% on the active tab.";
 constexpr const wchar_t* tip_hover_fill = L"How strong the hover fill is (2-100%).";
 constexpr const wchar_t* tip_hover_width_auto = L"Automatic: 2 px for an underline, thinner for an outline.";
@@ -82,7 +85,8 @@ constexpr Tip tips[] = {
     {IDC_CHEVRON, L"Where the chevron for the tabs that do not fit sits."},
     {IDC_SHRINK, L"When the tabs do not fit, the longest titles get shorter (with an ellipsis) before tabs move to the "
                  L"chevron. Off: titles stay whole."},
-    {IDC_MAX_WIDTH, L"Longer titles are cut with an ellipsis and shown whole in a tooltip. 0 = no limit, or 1-2000 px."},
+    {IDC_MAX_WIDTH,
+     L"Longer titles are cut with an ellipsis and shown whole in a tooltip. 0 = no limit, or 1-2000 px."},
     {IDC_PAD_X, L"Space before and after the title (0-64 px)."},
     {IDC_PAD_Y, L"Space above and below the title (0-64 px)."},
     {IDC_SPACING, L"Gap between two tabs (0-64 px)."},
@@ -202,7 +206,8 @@ constexpr Tip tips[] = {
     // Visibility
     {IDC_VISIBILITY, L"Only with two or more tabs: no strip for a single tab. Auto-hide: the strip shows when the "
                      L"pointer reaches its edge."},
-    {IDC_AH_MODE, L"Over the panel: the strip covers the edge of the panel. Push the panel aside: the panel makes room."},
+    {IDC_AH_MODE,
+     L"Over the panel: the strip covers the edge of the panel. Push the panel aside: the panel makes room."},
     {IDC_AH_HOT_ZONE, L"How close to the edge the pointer has to come (1-32 px)."},
     {IDC_AH_REVEAL, L"Time in the hot zone before the strip shows (0-5000 ms)."},
     {IDC_AH_HIDE, L"Time after the pointer leaves before the strip hides (0-5000 ms). It also stays while its menu is "
@@ -315,8 +320,10 @@ void fill_combo(HWND combo, std::initializer_list<const wchar_t*> items) {
                (static_cast<std::uint32_t>(text[1]) - 0xDC00u);
     }
     std::wstring digits = text;
-    if (digits.size() > 2 && (digits[0] == L'U' || digits[0] == L'u') && digits[1] == L'+') digits.erase(0, 2);
-    else if (digits.size() > 2 && digits[0] == L'0' && (digits[1] == L'x' || digits[1] == L'X')) digits.erase(0, 2);
+    if (digits.size() > 2 && (digits[0] == L'U' || digits[0] == L'u') && digits[1] == L'+')
+        digits.erase(0, 2);
+    else if (digits.size() > 2 && digits[0] == L'0' && (digits[1] == L'x' || digits[1] == L'X'))
+        digits.erase(0, 2);
     if (digits.empty() || digits.size() > 6) return std::nullopt;
     std::uint32_t value = 0;
     for (const wchar_t c : digits) {
@@ -341,9 +348,7 @@ void fill_combo(HWND combo, std::initializer_list<const wchar_t*> items) {
     return std::wstring{static_cast<wchar_t>(0xD800 + (cp >> 10)), static_cast<wchar_t>(0xDC00 + (cp & 0x3FF))};
 }
 
-[[nodiscard]] bool private_use(std::uint32_t cp) {
-    return (cp >= 0xE000 && cp <= 0xF8FF) || cp >= 0xF0000;
-}
+[[nodiscard]] bool private_use(std::uint32_t cp) { return (cp >= 0xE000 && cp <= 0xF8FF) || cp >= 0xF0000; }
 
 int CALLBACK family_found(const LOGFONTW*, const TEXTMETRICW*, DWORD, LPARAM found) {
     *reinterpret_cast<bool*>(found) = true;
@@ -430,7 +435,7 @@ void draw_swatch(const DRAWITEMSTRUCT& item, COLORREF colour) {
 struct Swatch {
     int button;
     int hex;
-    std::uint32_t Settings::*field;
+    std::uint32_t Settings::* field;
 };
 constexpr Swatch swatches[] = {
     {IDC_ACCENT_SWATCH, IDC_ACCENT_HEX, &Settings::accent_argb},
@@ -446,23 +451,22 @@ constexpr Swatch swatches[] = {
 //! The Hover page shows two sets side by side: the other tabs' (Settings::hover_*) and the
 //! active tab's (Settings::active_hover_*).
 struct HoverFields {
-    HoverStyle Settings::*style;
-    HoverColour Settings::*colour;
-    std::uint32_t Settings::*argb;
-    std::uint8_t Settings::*fill_strength;
-    std::uint8_t Settings::*line_width;
-    std::uint8_t Settings::*line_opacity;
-    HoverText Settings::*text;
-    std::uint32_t Settings::*text_argb;
+    HoverStyle Settings::* style;
+    HoverColour Settings::* colour;
+    std::uint32_t Settings::* argb;
+    std::uint8_t Settings::* fill_strength;
+    std::uint8_t Settings::* line_width;
+    std::uint8_t Settings::* line_opacity;
+    HoverText Settings::* text;
+    std::uint32_t Settings::* text_argb;
 };
-constexpr HoverFields hover_others{&Settings::hover_style,         &Settings::hover_colour,
-                                   &Settings::hover_argb,          &Settings::hover_fill_strength,
-                                   &Settings::hover_line_width,    &Settings::hover_line_opacity,
-                                   &Settings::hover_text,          &Settings::hover_text_argb};
-constexpr HoverFields hover_active{&Settings::active_hover_style,         &Settings::active_hover_colour,
-                                   &Settings::active_hover_argb,          &Settings::active_hover_fill_strength,
-                                   &Settings::active_hover_line_width,    &Settings::active_hover_line_opacity,
-                                   &Settings::active_hover_text,          &Settings::active_hover_text_argb};
+constexpr HoverFields hover_others{
+    &Settings::hover_style,      &Settings::hover_colour,       &Settings::hover_argb, &Settings::hover_fill_strength,
+    &Settings::hover_line_width, &Settings::hover_line_opacity, &Settings::hover_text, &Settings::hover_text_argb};
+constexpr HoverFields hover_active{&Settings::active_hover_style,      &Settings::active_hover_colour,
+                                   &Settings::active_hover_argb,       &Settings::active_hover_fill_strength,
+                                   &Settings::active_hover_line_width, &Settings::active_hover_line_opacity,
+                                   &Settings::active_hover_text,       &Settings::active_hover_text_argb};
 //! One column of the Hover page.
 struct HoverIds {
     int style, colour, hex, swatch, text, text_hex, text_swatch;
@@ -476,14 +480,14 @@ struct HoverSet {
 constexpr HoverSet hover_sets[] = {
     {hover_others,
      {IDC_HOVER_STYLE, IDC_HOVER_COLOUR, IDC_HOVER_HEX, IDC_HOVER_SWATCH, IDC_HOVER_TEXT, IDC_HOVER_TEXT_HEX,
-      IDC_HOVER_TEXT_SWATCH, IDC_HOVER_FILL_AUTO, IDC_HOVER_FILL, IDC_HOVER_FILL_VALUE, IDC_HOVER_LINE_WIDTH_AUTO, IDC_HOVER_LINE_WIDTH,
-      IDC_HOVER_LINE_AUTO, IDC_HOVER_LINE, IDC_HOVER_LINE_VALUE},
+      IDC_HOVER_TEXT_SWATCH, IDC_HOVER_FILL_AUTO, IDC_HOVER_FILL, IDC_HOVER_FILL_VALUE, IDC_HOVER_LINE_WIDTH_AUTO,
+      IDC_HOVER_LINE_WIDTH, IDC_HOVER_LINE_AUTO, IDC_HOVER_LINE, IDC_HOVER_LINE_VALUE},
      false},
     {hover_active,
      {IDC_HOVER_ACTIVE_STYLE, IDC_HOVER_ACTIVE_COLOUR, IDC_HOVER_ACTIVE_HEX, IDC_HOVER_ACTIVE_SWATCH,
       IDC_HOVER_ACTIVE_TEXT, IDC_HOVER_ACTIVE_TEXT_HEX, IDC_HOVER_ACTIVE_TEXT_SWATCH, IDC_HOVER_ACTIVE_FILL_AUTO,
-      IDC_HOVER_ACTIVE_FILL, IDC_HOVER_ACTIVE_FILL_VALUE, IDC_HOVER_ACTIVE_LINE_WIDTH_AUTO, IDC_HOVER_ACTIVE_LINE_WIDTH, IDC_HOVER_ACTIVE_LINE_AUTO,
-      IDC_HOVER_ACTIVE_LINE, IDC_HOVER_ACTIVE_LINE_VALUE},
+      IDC_HOVER_ACTIVE_FILL, IDC_HOVER_ACTIVE_FILL_VALUE, IDC_HOVER_ACTIVE_LINE_WIDTH_AUTO, IDC_HOVER_ACTIVE_LINE_WIDTH,
+      IDC_HOVER_ACTIVE_LINE_AUTO, IDC_HOVER_ACTIVE_LINE, IDC_HOVER_ACTIVE_LINE_VALUE},
      true},
 };
 //! The style list: the HoverStyle values in order; the active tab's starts with its plain wash.
@@ -500,7 +504,8 @@ constexpr HoverSet hover_sets[] = {
         if (index == 0) return HoverStyle::plain;
         --index;
     }
-    return index >= 0 && index <= static_cast<LRESULT>(HoverStyle::none) ? static_cast<HoverStyle>(index) : HoverStyle::fill;
+    return index >= 0 && index <= static_cast<LRESULT>(HoverStyle::none) ? static_cast<HoverStyle>(index)
+                                                                         : HoverStyle::fill;
 }
 //! `button` must be one of the swatches; anything else gets the first.
 [[nodiscard]] const Swatch& swatch_for(int button) {
@@ -562,12 +567,8 @@ private:
     void show_page(int page);
 
     [[nodiscard]] HWND control(int id) const { return find_control(m_hWnd, id); }
-    [[nodiscard]] bool checked(int id) const {
-        return ::SendMessageW(control(id), BM_GETCHECK, 0, 0) == BST_CHECKED;
-    }
-    void check(int id, bool on) const {
-        ::SendMessageW(control(id), BM_SETCHECK, on ? BST_CHECKED : BST_UNCHECKED, 0);
-    }
+    [[nodiscard]] bool checked(int id) const { return ::SendMessageW(control(id), BM_GETCHECK, 0, 0) == BST_CHECKED; }
+    void check(int id, bool on) const { ::SendMessageW(control(id), BM_SETCHECK, on ? BST_CHECKED : BST_UNCHECKED, 0); }
     //! Enables a control; on a change, repaints the page behind it (see repaint_behind).
     void enable(int id, bool on) const {
         const HWND w = control(id);
@@ -599,9 +600,7 @@ private:
     void select(int id, int index) const { ::SendMessageW(control(id), CB_SETCURSEL, static_cast<WPARAM>(index), 0); }
     [[nodiscard]] std::uint16_t number(int id) const;
     void set_number(int id, unsigned value) const { ::SetDlgItemInt(::GetParent(control(id)), id, value, FALSE); }
-    [[nodiscard]] int slider(int id) const {
-        return static_cast<int>(::SendMessageW(control(id), TBM_GETPOS, 0, 0));
-    }
+    [[nodiscard]] int slider(int id) const { return static_cast<int>(::SendMessageW(control(id), TBM_GETPOS, 0, 0)); }
     void set_slider(int id, int lo, int hi, int value) const;
 
     void settings_to_controls();
@@ -693,7 +692,8 @@ BOOL ConfigureDialog::on_init_dialog(CWindow, LPARAM) {
         fill_hover_styles(set);
         // Order matters: HoverColour and HoverText, one for one.
         fill_combo(control(set.ids.colour), {L"Text colour", L"Accent colour", L"Custom colour"});
-        fill_combo(control(set.ids.text), {L"Brightens", L"Stays as it is", L"Takes the hover colour", L"Custom colour"});
+        fill_combo(control(set.ids.text),
+                   {L"Brightens", L"Stays as it is", L"Takes the hover colour", L"Custom colour"});
     }
     // Order matters: AccentSource and StripBackground, one for one.
     const std::wstring ui = state_.ui_name != nullptr ? state_.ui_name : L"Columns UI";
@@ -726,8 +726,8 @@ void ConfigureDialog::create_pages() {
     ::GetWindowRect(::GetDlgItem(m_hWnd, IDC_PAGE_HOST), &host);
     ::MapWindowPoints(nullptr, m_hWnd, reinterpret_cast<POINT*>(&host), 2);
     for (int i = 0; i < page_count; ++i) {
-        const HWND page = ::CreateDialogParamW(core_api::get_my_instance(), MAKEINTRESOURCEW(page_ids[i]),
-                                               m_hWnd, &ConfigureDialog::page_proc, 0);
+        const HWND page = ::CreateDialogParamW(core_api::get_my_instance(), MAKEINTRESOURCEW(page_ids[i]), m_hWnd,
+                                               &ConfigureDialog::page_proc, 0);
         pages_[i] = page;
         if (page == nullptr) continue;
         ::SetWindowPos(page, ::GetDlgItem(m_hWnd, IDC_PAGE_HOST), host.left, host.top, host.right - host.left,
@@ -899,7 +899,8 @@ void ConfigureDialog::fill_hover_styles(const HoverSet& set) {
     std::vector<const wchar_t*> names;
     if (set.active) names.push_back(L"Plain wash");
     // Order matters: HoverStyle, one for one (see hover_style_index).
-    for (const wchar_t* name : {L"Fill", L"Outline", L"Outline and fill", L"Underline", L"Underline and fill", L"No mark"}) {
+    for (const wchar_t* name :
+         {L"Fill", L"Outline", L"Outline and fill", L"Underline", L"Underline and fill", L"No mark"}) {
         names.push_back(name);
     }
     const HWND combo = control(set.ids.style);
@@ -933,8 +934,9 @@ void ConfigureDialog::hover_from_controls(const HoverSet& set) {
     if (const LRESULT index = selection(id.colour); index != CB_ERR) s.*h.colour = static_cast<HoverColour>(index);
     s.*h.argb = parse_rgb(window_text(control(id.hex)), s.*h.argb);
     s.*h.fill_strength = checked(id.fill_auto) ? 0 : static_cast<std::uint8_t>(std::clamp(slider(id.fill), 2, 100));
-    s.*h.line_width =
-        checked(id.line_width_auto) ? 0 : static_cast<std::uint8_t>(std::clamp<std::uint16_t>(number(id.line_width), 1, 8));
+    s.*h.line_width = checked(id.line_width_auto)
+                          ? 0
+                          : static_cast<std::uint8_t>(std::clamp<std::uint16_t>(number(id.line_width), 1, 8));
     s.*h.line_opacity = checked(id.line_auto) ? 0 : static_cast<std::uint8_t>(std::clamp(slider(id.line), 10, 100));
     if (const LRESULT index = selection(id.text); index != CB_ERR) s.*h.text = static_cast<HoverText>(index);
     s.*h.text_argb = parse_rgb(window_text(control(id.text_hex)), s.*h.text_argb);
@@ -954,7 +956,8 @@ void ConfigureDialog::hover_enabled(const HoverSet& set) {
     const HoverFields& h = set.fields;
     const HoverIds& id = set.ids;
     const HoverStyle hs = s.*h.style;
-    const bool hover_fill = hs == HoverStyle::fill || hs == HoverStyle::outline_fill || hs == HoverStyle::underline_fill;
+    const bool hover_fill =
+        hs == HoverStyle::fill || hs == HoverStyle::outline_fill || hs == HoverStyle::underline_fill;
     const bool hover_line = hs == HoverStyle::outline || hs == HoverStyle::outline_fill ||
                             hs == HoverStyle::underline || hs == HoverStyle::underline_fill;
     // The plain wash is always the text colour.
@@ -1008,7 +1011,8 @@ void ConfigureDialog::settings_from_controls() {
     s.chip_strength =
         checked(IDC_CHIP_STRENGTH_AUTO) ? 0 : static_cast<std::uint8_t>(std::clamp(slider(IDC_CHIP_STRENGTH), 2, 100));
     s.corner_radius = number(IDC_RADIUS);
-    s.accent_strength = checked(IDC_STRENGTH_AUTO) ? 0 : static_cast<std::uint8_t>(std::clamp(slider(IDC_STRENGTH), 2, 100));
+    s.accent_strength =
+        checked(IDC_STRENGTH_AUTO) ? 0 : static_cast<std::uint8_t>(std::clamp(slider(IDC_STRENGTH), 2, 100));
     pick(IDC_ACCENT_SOURCE, s.accent_source);
     s.accent_argb = parse_rgb(window_text(control(IDC_ACCENT_HEX)), s.accent_argb);
     pick(IDC_BACKGROUND, s.strip_background);
@@ -1152,8 +1156,8 @@ void ConfigureDialog::update_enabled() {
     }
     // Show/hide animations run on the layered strip, i.e. over the panel only.
     enable(IDC_AH_ANIM, auto_hide && s.reveal_mode == RevealMode::overlay);
-    enable(IDC_AH_ANIM_MS, auto_hide && s.reveal_mode == RevealMode::overlay &&
-                               s.show_hide_animation != ShowHideAnimation::none);
+    enable(IDC_AH_ANIM_MS,
+           auto_hide && s.reveal_mode == RevealMode::overlay && s.show_hide_animation != ShowHideAnimation::none);
 
     // The Pin drop-down's wording follows the strip's side, as the tab menu's does.
     const int side = s.position == StripPosition::left || s.position == StripPosition::right ? 1 : 0;
@@ -1167,8 +1171,8 @@ void ConfigureDialog::update_enabled() {
     }
 
     const bool have = selected_ >= 0 && static_cast<std::size_t>(selected_) < state_.tabs.size();
-    for (const int id : {IDC_TAB_TITLE, IDC_TAB_TITLE_HELP, IDC_TAB_FORMAT, IDC_TAB_ICON, IDC_CHARMAP,
-                         IDC_TAB_HIDDEN, IDC_TAB_SHOW_IF, IDC_TAB_SWITCH_ON, IDC_TAB_ON_STOP}) {
+    for (const int id : {IDC_TAB_TITLE, IDC_TAB_TITLE_HELP, IDC_TAB_FORMAT, IDC_TAB_ICON, IDC_CHARMAP, IDC_TAB_HIDDEN,
+                         IDC_TAB_SHOW_IF, IDC_TAB_SWITCH_ON, IDC_TAB_ON_STOP}) {
         enable(id, have);
     }
     // Only if is about the new track: nothing to say for a tab that playback never switches to.
@@ -1250,7 +1254,8 @@ void ConfigureDialog::tab_from_controls(int id) {
     if (id == IDC_TAB_HIDDEN && checked(IDC_TAB_HIDDEN)) {
         // Keep one tab: a container with every tab hidden could only be repaired from here.
         bool other = false;
-        for (std::size_t i = 0; i < state_.tabs.size(); ++i) other = other || (i != index && !state_.tabs[i].extra.hidden);
+        for (std::size_t i = 0; i < state_.tabs.size(); ++i)
+            other = other || (i != index && !state_.tabs[i].extra.hidden);
         if (!other) {
             check(IDC_TAB_HIDDEN, false);
             ::MessageBeep(MB_ICONWARNING);

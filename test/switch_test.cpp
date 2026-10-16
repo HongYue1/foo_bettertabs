@@ -56,8 +56,9 @@ int main() {
         check(takes_part(SwitchOn::every_track, false, playback_starts) &&
                   takes_part(SwitchOn::every_track, false, new_track),
               "every new track: playback starting too");
-        check(!takes_part(SwitchOn::every_track, false, playback_stops) && takes_part(SwitchOn::never, true, playback_stops) &&
-                  !takes_part(SwitchOn::never, true, new_track) && !takes_part(SwitchOn::never, true, playback_starts),
+        check(!takes_part(SwitchOn::every_track, false, playback_stops) &&
+                  takes_part(SwitchOn::never, true, playback_stops) && !takes_part(SwitchOn::never, true, new_track) &&
+                  !takes_part(SwitchOn::never, true, playback_starts),
               "when playback stops: on its own");
     }
     {
@@ -68,7 +69,8 @@ int main() {
         check(switch_rank(true, OnlyIf::fails, new_track) == no_rank &&
                   switch_rank(false, OnlyIf::fails, playback_starts) == no_rank,
               "an Only if without text: no switch, whatever the Show only if");
-        check(switch_rank(false, OnlyIf::fails, playback_stops) == 0 && switch_rank(true, OnlyIf::fails, playback_stops) == 1,
+        check(switch_rank(false, OnlyIf::fails, playback_stops) == 0 &&
+                  switch_rank(true, OnlyIf::fails, playback_stops) == 1,
               "playback stops: Only if does not count, Show only if does");
     }
     {

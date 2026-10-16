@@ -46,12 +46,12 @@ int main() {
     wc.lpfnWndProc = proc;
     wc.lpszClassName = L"zotest";
     RegisterClassW(&wc);
-    g_top = CreateWindowExW(0, L"zotest", L"", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, 0, 0, 420, 340, nullptr,
-                            nullptr, nullptr, nullptr);
+    g_top = CreateWindowExW(0, L"zotest", L"", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, 0, 0, 420, 340, nullptr, nullptr,
+                            nullptr, nullptr);
     g_panel = CreateWindowExW(0, L"zotest", L"", WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS, 0, 0, 400, 300, g_top,
                               nullptr, nullptr, nullptr);
-    g_zone = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOPARENTNOTIFY, L"zotest", L"", WS_CHILD | WS_CLIPSIBLINGS, 0,
-                             0, 400, 6, g_top, nullptr, nullptr, nullptr);
+    g_zone = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOPARENTNOTIFY, L"zotest", L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0,
+                             400, 6, g_top, nullptr, nullptr, nullptr);
     if (g_zone == nullptr) {
         std::printf("layered child not created (%lu): manifest missing?\n", GetLastError());
         return 1;

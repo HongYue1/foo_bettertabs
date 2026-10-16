@@ -163,8 +163,8 @@ int render_dpi(unsigned dpi, HWND parent, NullListener& listener) {
         {"dark outlined tab", true, Indicator::tab_outline, false, 3, 560},
         {"light tab", false, Indicator::tab, false, no_index, 560},
         {"light outlined tab", false, Indicator::tab_outline, false, 2, 560},
-        {"dark tab + selection", true, Indicator::tab, false, no_index, 560, StripPosition::top,
-         SideText::horizontal, 0, true},
+        {"dark tab + selection", true, Indicator::tab, false, no_index, 560, StripPosition::top, SideText::horizontal,
+         0, true},
         {"light outline + sel.", false, Indicator::tab_outline, false, no_index, 560, StripPosition::top,
          SideText::horizontal, 0, true},
         {"light underline", false, Indicator::underline, false, no_index, 560},
@@ -183,8 +183,8 @@ int render_dpi(unsigned dpi, HWND parent, NullListener& listener) {
         {"dark left rotated", true, Indicator::pill, false, no_index, 400, StripPosition::left, SideText::rotated},
         {"light right rotated", false, Indicator::tab_outline, false, no_index, 400, StripPosition::right,
          SideText::rotated},
-        {"dark left icons only", true, Indicator::pill, false, no_index, 260, StripPosition::left,
-         SideText::horizontal, 2},
+        {"dark left icons only", true, Indicator::pill, false, no_index, 260, StripPosition::left, SideText::horizontal,
+         2},
     };
 
     const auto px = [dpi](int dip) { return MulDiv(dip, static_cast<int>(dpi), 96); };
@@ -209,8 +209,7 @@ int render_dpi(unsigned dpi, HWND parent, NullListener& listener) {
             const StripWindow::CreateTimings& st = strip.create_timings();
             std::printf("first strip create: class %.3f ms, window %.3f ms (to WM_NCCREATE %.3f, to WM_CREATE %.3f, "
                         "after %.3f), text %.3f ms\n",
-                        st.class_ms, st.window_ms, st.to_nccreate_ms, st.to_create_ms, st.after_create_ms,
-                        st.text_ms);
+                        st.class_ms, st.window_ms, st.to_nccreate_ms, st.to_create_ms, st.after_create_ms, st.text_ms);
         }
         strip.set_dpi_override(dpi);
         Settings s;
@@ -279,7 +278,8 @@ int render_dpi(unsigned dpi, HWND parent, NullListener& listener) {
                 const RECT r = strip.tab_bounds(i);
                 SendMessageW(strip.hwnd(), WM_LBUTTONDOWN, MK_CONTROL | MK_LBUTTON,
                              MAKELPARAM((r.left + r.right) / 2, (r.top + r.bottom) / 2));
-                SendMessageW(strip.hwnd(), WM_LBUTTONUP, MK_CONTROL, MAKELPARAM((r.left + r.right) / 2, (r.top + r.bottom) / 2));
+                SendMessageW(strip.hwnd(), WM_LBUTTONUP, MK_CONTROL,
+                             MAKELPARAM((r.left + r.right) / 2, (r.top + r.bottom) / 2));
             }
             if (strip.selection_count() != 3) {
                 std::printf("  %-22s selection %zu, expected 3\n", look.name, strip.selection_count());
@@ -598,7 +598,9 @@ int hover_test(HWND parent) {
     // Bands of the hovered tab (tab 2): its left padding (no text there), the middle of it, and
     // the bottom rows (the underline).
     const auto pad_band = [](const RECT& t) { return RECT{t.left, t.top + 5, t.left + 8, t.bottom - 5}; };
-    const auto inner = [](const RECT& t) { return RECT{t.left + 5, (t.top + t.bottom) / 2 - 1, t.left + 8, (t.top + t.bottom) / 2 + 1}; };
+    const auto inner = [](const RECT& t) {
+        return RECT{t.left + 5, (t.top + t.bottom) / 2 - 1, t.left + 8, (t.top + t.bottom) / 2 + 1};
+    };
     const auto bottom = [](const RECT& t) { return RECT{t.left + 14, t.bottom - 2, t.right - 14, t.bottom}; };
 
     Canvas canvas;
@@ -681,7 +683,8 @@ int hover_test(HWND parent) {
     // The plain wash shows where the active tab has no accent fill (underline indicator).
     Settings underlined = base;
     underlined.indicator = Indicator::underline;
-    check(shoot(underlined, 0).px != shoot(underlined, no_index).px, "active tab, plain wash (default): hovering shows");
+    check(shoot(underlined, 0).px != shoot(underlined, no_index).px,
+          "active tab, plain wash (default): hovering shows");
 
     // The active tab's own hover settings (Settings::active_hover_*).
     Settings active_none = base;
@@ -733,7 +736,8 @@ int hover_test(HWND parent) {
     check(fade_start.marked(inner(t)) == 0, "fade: starts from nothing");
     if (fade_end.px != fill_shot.px) {
         int diff = 0;
-        for (std::size_t i = 0; i < fade_end.px.size() && i < fill_shot.px.size(); ++i) diff += fade_end.px[i] != fill_shot.px[i];
+        for (std::size_t i = 0; i < fade_end.px.size() && i < fill_shot.px.size(); ++i)
+            diff += fade_end.px[i] != fill_shot.px[i];
         std::printf("      fade end: %d px differ, inner marked %d vs %d, sizes %zu %zu\n", diff,
                     fade_end.marked(inner(t)), fill_shot.marked(inner(t)), fade_end.px.size(), fill_shot.px.size());
     }
@@ -874,7 +878,8 @@ int transparent_test() {
             return std::abs(static_cast<int>((c >> shift) & 0xFF) - half(pattern_right, dark_bg, shift)) <= 2;
         };
         std::printf("      opacity 50%%: %06X\n", c);
-        check(bits != nullptr && close_to(16) && close_to(8) && close_to(0), "opacity: half the strip's background over the parent's");
+        check(bits != nullptr && close_to(16) && close_to(8) && close_to(0),
+              "opacity: half the strip's background over the parent's");
     }
     s.transparent_opacity = 0;
     strip.set_settings(s);
@@ -882,8 +887,8 @@ int transparent_test() {
     // RDW_INVALIDATE only, as Jsplitter or a script panel does): the backdrop is fetched again.
     // Our own invalidations keep reusing it. Needs real WM_PAINTs: the parent is shown, nearly
     // invisible (layered, alpha 1), and not activated.
-    SetWindowLongPtrW(parent, GWL_EXSTYLE, GetWindowLongPtrW(parent, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TOOLWINDOW |
-                                               WS_EX_NOACTIVATE);
+    SetWindowLongPtrW(parent, GWL_EXSTYLE,
+                      GetWindowLongPtrW(parent, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
     SetLayeredWindowAttributes(parent, 0, 1, LWA_ALPHA);
     ShowWindow(parent, SW_SHOWNA);
     ShowWindow(strip.hwnd(), SW_SHOWNA);
@@ -945,8 +950,8 @@ int main() {
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpszClassName = L"bettertabs_render_test";
     RegisterClassW(&wc);
-    const HWND parent = CreateWindowExW(0, wc.lpszClassName, L"", WS_POPUP, 0, 0, 2000, 2000, nullptr, nullptr,
-                                        wc.hInstance, nullptr);
+    const HWND parent =
+        CreateWindowExW(0, wc.lpszClassName, L"", WS_POPUP, 0, 0, 2000, 2000, nullptr, nullptr, wc.hInstance, nullptr);
     if (parent == nullptr) return 3;
     NullListener listener;
     int failures = 0;

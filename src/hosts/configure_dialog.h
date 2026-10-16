@@ -67,5 +67,4 @@ HWND open_configure_dialog(HWND owner, const ConfigureState& state, ConfigureTar
 //! Closes a dialog from open_configure_dialog without telling its target.
 void close_configure_dialog(HWND wnd);
 
-
 } // namespace bettertabs

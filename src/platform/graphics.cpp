@@ -126,19 +126,22 @@ double warm_text() noexcept {
             (void)factory->GetSystemFontCollection(fonts.put(), FALSE);
             // Windows 8.1+: the system fallback Columns UI builds its emoji fallback from.
             com_ptr<IDWriteFactory2> factory2;
-            if (SUCCEEDED(factory->QueryInterface(__uuidof(IDWriteFactory2), reinterpret_cast<void**>(factory2.put())))) {
+            if (SUCCEEDED(
+                    factory->QueryInterface(__uuidof(IDWriteFactory2), reinterpret_cast<void**>(factory2.put())))) {
                 com_ptr<IDWriteFontFallback> fallback;
                 (void)factory2->GetSystemFontFallback(fallback.put());
             }
             NONCLIENTMETRICSW ncm{};
             ncm.cbSize = sizeof(ncm);
             const wchar_t* family = L"Segoe UI";
-            if (SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0) && ncm.lfMessageFont.lfFaceName[0] != L'\0') {
+            if (SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0) &&
+                ncm.lfMessageFont.lfFaceName[0] != L'\0') {
                 family = ncm.lfMessageFont.lfFaceName;
             }
             com_ptr<IDWriteTextFormat> format;
-            if (SUCCEEDED(factory->CreateTextFormat(family, nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
-                                                    DWRITE_FONT_STRETCH_NORMAL, 12.0f, L"", format.put()))) {
+            if (SUCCEEDED(factory->CreateTextFormat(family, nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+                                                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 12.0f, L"",
+                                                    format.put()))) {
                 com_ptr<IDWriteTextLayout> layout;
                 if (SUCCEEDED(factory->CreateTextLayout(L"Ag", 2, format.get(), 1000.0f, 1000.0f, layout.put()))) {
                     DWRITE_TEXT_METRICS metrics{};
@@ -153,9 +156,9 @@ double warm_text() noexcept {
     }
     LARGE_INTEGER end{};
     QueryPerformanceCounter(&end);
-    const double ms = freq.QuadPart > 0
-                          ? static_cast<double>(end.QuadPart - start.QuadPart) * 1000.0 / static_cast<double>(freq.QuadPart)
-                          : 0.0;
+    const double ms = freq.QuadPart > 0 ? static_cast<double>(end.QuadPart - start.QuadPart) * 1000.0 /
+                                              static_cast<double>(freq.QuadPart)
+                                        : 0.0;
     g_warm_us.store(static_cast<long long>(ms * 1000.0));
     g_warm_state.store(2);
     return ms;
@@ -165,8 +168,7 @@ bool system_uses_cleartype() noexcept {
     BOOL smoothing = FALSE;
     UINT type = 0;
     if (!SystemParametersInfoW(SPI_GETFONTSMOOTHING, 0, &smoothing, 0) || !smoothing) return false;
-    return SystemParametersInfoW(SPI_GETFONTSMOOTHINGTYPE, 0, &type, 0) &&
-           type == FE_FONTSMOOTHINGCLEARTYPE;
+    return SystemParametersInfoW(SPI_GETFONTSMOOTHINGTYPE, 0, &type, 0) && type == FE_FONTSMOOTHINGCLEARTYPE;
 }
 
 } // namespace bettertabs::gfx

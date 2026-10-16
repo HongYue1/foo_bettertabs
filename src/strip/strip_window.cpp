@@ -40,9 +40,7 @@ constexpr double theme_fade_ms = 300.0;
 //! Settings::hover_fade: the hover mark fades in and out.
 constexpr UINT_PTR hover_timer = 0xB713;
 
-[[nodiscard]] HINSTANCE module_instance() noexcept {
-    return reinterpret_cast<HINSTANCE>(&__ImageBase);
-}
+[[nodiscard]] HINSTANCE module_instance() noexcept { return reinterpret_cast<HINSTANCE>(&__ImageBase); }
 
 //! Icons from the Private Use Area: the newest installed icon font of the system's own UI
 //! (Windows 11, Windows 10, then Windows 7/8). Looked up once.
@@ -101,7 +99,8 @@ constexpr float hover_lighten_share = 0.5f;
 //! `inner` lies inside `outer` (an empty `inner` always does).
 [[nodiscard]] bool contains(const RECT& outer, const RECT& inner) noexcept {
     if (inner.right <= inner.left || inner.bottom <= inner.top) return true;
-    return inner.left >= outer.left && inner.top >= outer.top && inner.right <= outer.right && inner.bottom <= outer.bottom;
+    return inner.left >= outer.left && inner.top >= outer.top && inner.right <= outer.right &&
+           inner.bottom <= outer.bottom;
 }
 
 [[nodiscard]] bool intersects(const RECT& a, const RECT& b) noexcept {
@@ -229,8 +228,8 @@ bool StripWindow::create(HWND parent, StripListener& listener) noexcept {
     const long long t_call = t.QuadPart;
     // No WM_PARENTNOTIFY up the whole ancestor chain (every Columns UI splitter up to the main
     // window): nothing needs it, and it is the one thing a create here sends outside the strip.
-    const HWND wnd = CreateWindowExW(WS_EX_NOPARENTNOTIFY, class_name, L"", WS_CHILD | WS_CLIPSIBLINGS | WS_TABSTOP, 0, 0, 0, 0, parent,
-                                     nullptr, module_instance(), this);
+    const HWND wnd = CreateWindowExW(WS_EX_NOPARENTNOTIFY, class_name, L"", WS_CHILD | WS_CLIPSIBLINGS | WS_TABSTOP, 0,
+                                     0, 0, 0, parent, nullptr, module_instance(), this);
     if (wnd == nullptr) {
         listener_ = nullptr;
         return false;
@@ -340,7 +339,8 @@ void StripWindow::on_theme_timer() noexcept {
         KillTimer(wnd_, theme_timer);
         return;
     }
-    const float p = static_cast<float>(std::clamp(perf::elapsed_ms(fade_start_, perf::now()) / theme_fade_ms, 0.0, 1.0));
+    const float p =
+        static_cast<float>(std::clamp(perf::elapsed_ms(fade_start_, perf::now()) / theme_fade_ms, 0.0, 1.0));
     if (p >= 1.0f) {
         stop_theme_fade();
         show_theme(target_theme_);
@@ -348,8 +348,8 @@ void StripWindow::on_theme_timer() noexcept {
     }
     const float t = p * p * (3.0f - 2.0f * p); // smoothstep
     const auto blend_ref = [t](COLORREF a, COLORREF b) {
-        return static_cast<COLORREF>(colour::colorref_from_rgb(
-            colour::mix(colour::rgb_from_colorref(a), colour::rgb_from_colorref(b), t)));
+        return static_cast<COLORREF>(
+            colour::colorref_from_rgb(colour::mix(colour::rgb_from_colorref(a), colour::rgb_from_colorref(b), t)));
     };
     const StripTheme& a = fade_from_;
     const StripTheme& b = target_theme_;
@@ -370,8 +370,8 @@ void StripWindow::set_text_options(const StripTextOptions& options) noexcept {
     text_options_ = options;
     draw_text_options_ = D2D1_DRAW_TEXT_OPTIONS_CLIP;
     if (options.colour_glyphs && gfx::colour_fonts_supported()) {
-        draw_text_options_ = static_cast<D2D1_DRAW_TEXT_OPTIONS>(draw_text_options_ |
-                                                                 D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+        draw_text_options_ =
+            static_cast<D2D1_DRAW_TEXT_OPTIONS>(draw_text_options_ | D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
     }
     if (target_) target_->SetTextRenderingParams(text_options_.params.get());
     if (relayout_needed) {
@@ -393,17 +393,17 @@ D2D1_TEXT_ANTIALIAS_MODE StripWindow::text_antialias() const noexcept {
     }
 }
 
-bool StripWindow::make_layout(IDWriteTextFormat* format, const std::wstring& text, float max_width,
-                              float max_height, IDWriteTextLayout** out) const noexcept {
+bool StripWindow::make_layout(IDWriteTextFormat* format, const std::wstring& text, float max_width, float max_height,
+                              IDWriteTextLayout** out) const noexcept {
     IDWriteFactory* factory = gfx::dwrite();
     if (factory == nullptr || format == nullptr) return false;
     const auto length = static_cast<UINT32>(text.size());
     // The target works in device pixels at 96 "DPI", so one DIP of the layout is one pixel.
-    const HRESULT hr = text_options_.gdi_compatible
-                           ? factory->CreateGdiCompatibleTextLayout(text.c_str(), length, format, max_width,
-                                                                    max_height, 1.0f, nullptr,
-                                                                    text_options_.gdi_natural ? TRUE : FALSE, out)
-                           : factory->CreateTextLayout(text.c_str(), length, format, max_width, max_height, out);
+    const HRESULT hr =
+        text_options_.gdi_compatible
+            ? factory->CreateGdiCompatibleTextLayout(text.c_str(), length, format, max_width, max_height, 1.0f, nullptr,
+                                                     text_options_.gdi_natural ? TRUE : FALSE, out)
+            : factory->CreateTextLayout(text.c_str(), length, format, max_width, max_height, out);
     return SUCCEEDED(hr);
 }
 
@@ -589,11 +589,15 @@ float StripWindow::hover_amount(std::size_t index) const noexcept {
 
 StripWindow::HoverMark StripWindow::hover_mark(bool active) const noexcept {
     if (active) {
-        return {settings_.active_hover_style,         settings_.active_hover_colour,
-                settings_.active_hover_argb,          settings_.active_hover_fill_strength,
-                settings_.active_hover_line_width,    settings_.active_hover_line_opacity, true};
+        return {settings_.active_hover_style,
+                settings_.active_hover_colour,
+                settings_.active_hover_argb,
+                settings_.active_hover_fill_strength,
+                settings_.active_hover_line_width,
+                settings_.active_hover_line_opacity,
+                true};
     }
-    return {settings_.hover_style,         settings_.hover_colour,      settings_.hover_argb,
+    return {settings_.hover_style,         settings_.hover_colour,     settings_.hover_argb,
             settings_.hover_fill_strength, settings_.hover_line_width, settings_.hover_line_opacity};
 }
 
@@ -770,59 +774,59 @@ void StripWindow::rebuild_text_format() noexcept {
     }
 
     if (!text_format_) try {
-        com_ptr<IDWriteGdiInterop> interop;
-        if (FAILED(factory->GetGdiInterop(interop.put()))) return;
-        com_ptr<IDWriteFont> font;
-        if (FAILED(interop->CreateFontFromLOGFONT(&lf, font.put()))) {
-            // An uninstalled face: fall back to the message font rather than to nothing.
-            NONCLIENTMETRICSW ncm{};
-            ncm.cbSize = sizeof(ncm);
-            if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0)) return;
-            lf = ncm.lfMessageFont;
-            font_dpi = gfx::system_dpi();
-            if (FAILED(interop->CreateFontFromLOGFONT(&lf, font.put()))) return;
-        }
+            com_ptr<IDWriteGdiInterop> interop;
+            if (FAILED(factory->GetGdiInterop(interop.put()))) return;
+            com_ptr<IDWriteFont> font;
+            if (FAILED(interop->CreateFontFromLOGFONT(&lf, font.put()))) {
+                // An uninstalled face: fall back to the message font rather than to nothing.
+                NONCLIENTMETRICSW ncm{};
+                ncm.cbSize = sizeof(ncm);
+                if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0)) return;
+                lf = ncm.lfMessageFont;
+                font_dpi = gfx::system_dpi();
+                if (FAILED(interop->CreateFontFromLOGFONT(&lf, font.put()))) return;
+            }
 
-        std::wstring family_name = L"Segoe UI";
-        com_ptr<IDWriteFontFamily> family;
-        com_ptr<IDWriteLocalizedStrings> names;
-        if (SUCCEEDED(font->GetFontFamily(family.put())) && SUCCEEDED(family->GetFamilyNames(names.put()))) {
-            UINT32 index = 0;
-            BOOL exists = FALSE;
-            if (FAILED(names->FindLocaleName(L"en-us", &index, &exists)) || !exists) index = 0;
-            UINT32 length = 0;
-            if (SUCCEEDED(names->GetStringLength(index, &length))) {
-                std::wstring name(length + 1, L'\0');
-                if (SUCCEEDED(names->GetString(index, name.data(), length + 1))) {
-                    name.resize(length);
-                    family_name = std::move(name);
+            std::wstring family_name = L"Segoe UI";
+            com_ptr<IDWriteFontFamily> family;
+            com_ptr<IDWriteLocalizedStrings> names;
+            if (SUCCEEDED(font->GetFontFamily(family.put())) && SUCCEEDED(family->GetFamilyNames(names.put()))) {
+                UINT32 index = 0;
+                BOOL exists = FALSE;
+                if (FAILED(names->FindLocaleName(L"en-us", &index, &exists)) || !exists) index = 0;
+                UINT32 length = 0;
+                if (SUCCEEDED(names->GetStringLength(index, &length))) {
+                    std::wstring name(length + 1, L'\0');
+                    if (SUCCEEDED(names->GetString(index, name.data(), length + 1))) {
+                        name.resize(length);
+                        family_name = std::move(name);
+                    }
                 }
             }
-        }
 
-        DWRITE_FONT_METRICS metrics{};
-        font->GetMetrics(&metrics);
-        float em = 12.0f;
-        if (lf.lfHeight < 0) {
-            em = static_cast<float>(-lf.lfHeight);
-        } else if (lf.lfHeight > 0 && metrics.ascent + metrics.descent != 0) {
-            // Positive lfHeight is the cell height, not the em.
-            em = static_cast<float>(lf.lfHeight) * static_cast<float>(metrics.designUnitsPerEm) /
-                 static_cast<float>(metrics.ascent + metrics.descent);
-        } else {
-            font_dpi = 96;
-        }
-        em = em * static_cast<float>(dpi_) / static_cast<float>(font_dpi);
+            DWRITE_FONT_METRICS metrics{};
+            font->GetMetrics(&metrics);
+            float em = 12.0f;
+            if (lf.lfHeight < 0) {
+                em = static_cast<float>(-lf.lfHeight);
+            } else if (lf.lfHeight > 0 && metrics.ascent + metrics.descent != 0) {
+                // Positive lfHeight is the cell height, not the em.
+                em = static_cast<float>(lf.lfHeight) * static_cast<float>(metrics.designUnitsPerEm) /
+                     static_cast<float>(metrics.ascent + metrics.descent);
+            } else {
+                font_dpi = 96;
+            }
+            em = em * static_cast<float>(dpi_) / static_cast<float>(font_dpi);
 
-        com_ptr<IDWriteTextFormat> format;
-        if (FAILED(factory->CreateTextFormat(family_name.c_str(), nullptr, font->GetWeight(), font->GetStyle(),
-                                             font->GetStretch(), em, L"", format.put()))) {
-            return;
+            com_ptr<IDWriteTextFormat> format;
+            if (FAILED(factory->CreateTextFormat(family_name.c_str(), nullptr, font->GetWeight(), font->GetStyle(),
+                                                 font->GetStretch(), em, L"", format.put()))) {
+                return;
+            }
+            text_format_ = std::move(format);
+        } catch (...) {
+            text_format_.reset();
         }
-        text_format_ = std::move(format);
-    } catch (...) {
-        text_format_.reset();
-    }
     if (!text_format_) return;
 
     try {
@@ -839,7 +843,8 @@ void StripWindow::rebuild_text_format() noexcept {
             // IDWriteTextFormat1 is Windows 8.1+; earlier, the system fallback applies.
             com_ptr<IDWriteTextFormat1> format1;
             com_ptr<IDWriteFontFallback> fallback;
-            if (SUCCEEDED(format->QueryInterface(__uuidof(IDWriteTextFormat1), reinterpret_cast<void**>(format1.put()))) &&
+            if (SUCCEEDED(
+                    format->QueryInterface(__uuidof(IDWriteTextFormat1), reinterpret_cast<void**>(format1.put()))) &&
                 SUCCEEDED(font_.fallback->QueryInterface(__uuidof(IDWriteFontFallback),
                                                          reinterpret_cast<void**>(fallback.put())))) {
                 format1->SetFontFallback(fallback.get());
@@ -874,9 +879,8 @@ void StripWindow::build_item(Item& item) noexcept {
     item.icon_gap = 0;
     item.generation = generation_;
     if (!text_format_) return;
-    if (!item.spec.label.empty() &&
-        make_layout(text_format_.get(), item.spec.label, wide_layout, static_cast<float>(line_height_),
-                    item.layout.put())) {
+    if (!item.spec.label.empty() && make_layout(text_format_.get(), item.spec.label, wide_layout,
+                                                static_cast<float>(line_height_), item.layout.put())) {
         DWRITE_TEXT_METRICS tm{};
         if (SUCCEEDED(item.layout->GetMetrics(&tm))) {
             item.text_width = ceil_px(tm.widthIncludingTrailingWhitespace);
@@ -885,9 +889,9 @@ void StripWindow::build_item(Item& item) noexcept {
     }
     item.draw_width = item.text_width;
     if (!item.spec.icon.empty()) {
-        IDWriteTextFormat* format =
-            private_use(item.spec.icon) ? icon_format(item.spec.icon_font) : text_format_.get();
-        if (format != nullptr && make_layout(format, item.spec.icon, wide_layout, wide_layout, item.icon_layout.put())) {
+        IDWriteTextFormat* format = private_use(item.spec.icon) ? icon_format(item.spec.icon_font) : text_format_.get();
+        if (format != nullptr &&
+            make_layout(format, item.spec.icon, wide_layout, wide_layout, item.icon_layout.put())) {
             DWRITE_TEXT_METRICS tm{};
             if (SUCCEEDED(item.icon_layout->GetMetrics(&tm))) {
                 item.icon_width = ceil_px(tm.widthIncludingTrailingWhitespace);
@@ -908,10 +912,9 @@ IDWriteTextFormat* StripWindow::icon_format(const std::wstring& family) noexcept
     try {
         const std::wstring& face = family.empty() ? system_icon_family() : family;
         com_ptr<IDWriteTextFormat> format;
-        if (FAILED(factory->CreateTextFormat(face.c_str(), nullptr, DWRITE_FONT_WEIGHT_NORMAL,
-                                             DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                                             std::round(text_format_->GetFontSize() * icon_scale), L"",
-                                             format.put()))) {
+        if (FAILED(factory->CreateTextFormat(
+                face.c_str(), nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                std::round(text_format_->GetFontSize() * icon_scale), L"", format.put()))) {
             return nullptr;
         }
         format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
@@ -1137,7 +1140,9 @@ bool StripWindow::ensure_target() noexcept {
     // every paint.
     const D2D1_RENDER_TARGET_PROPERTIES props{D2D1_RENDER_TARGET_TYPE_SOFTWARE,
                                               D2D1_PIXEL_FORMAT{DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE},
-                                              96.0f, 96.0f, D2D1_RENDER_TARGET_USAGE_NONE,
+                                              96.0f,
+                                              96.0f,
+                                              D2D1_RENDER_TARGET_USAGE_NONE,
                                               D2D1_FEATURE_LEVEL_DEFAULT};
     if (FAILED(factory->CreateDCRenderTarget(&props, target_.put()))) return false;
     if (FAILED(target_->CreateSolidColorBrush(d2d_colour(theme_.text), brush_.put()))) {
@@ -1159,8 +1164,8 @@ bool StripWindow::render(const RECT& dirty_in) noexcept {
     };
     phase_ms_[0] = phase_ms_[1] = phase_ms_[2] = 0.0;
     if (!ensure_buffer(width_, height_)) {
-        std::snprintf(paint_error_, sizeof(paint_error_), "no back buffer for %dx%d (paint to %ld,%ld)", width_, height_,
-                      dirty_in.right, dirty_in.bottom);
+        std::snprintf(paint_error_, sizeof(paint_error_), "no back buffer for %dx%d (paint to %ld,%ld)", width_,
+                      height_, dirty_in.right, dirty_in.bottom);
         return false;
     }
     if (!ensure_target()) {
@@ -1368,13 +1373,13 @@ void StripWindow::draw_tab(std::size_t index) noexcept {
         }
         if (hover_style == HoverStyle::outline || hover_style == HoverStyle::outline_fill) {
             brush_->SetColor(d2d_colour(hover_tint, hover_line_alpha(mark) * mark_hover));
-            fill_shape(target_.get(), nullptr, brush_.get(), bg, f, edge, tab_shape(), radius, hover_line_px(mark, false));
+            fill_shape(target_.get(), nullptr, brush_.get(), bg, f, edge, tab_shape(), radius,
+                       hover_line_px(mark, false));
         }
         if (hover_style == HoverStyle::underline || hover_style == HoverStyle::underline_fill) {
             const float bar = hover_line_px(mark, true);
             brush_->SetColor(d2d_colour(hover_tint, hover_line_alpha(mark) * mark_hover));
-            target_->FillRoundedRectangle(D2D1::RoundedRect(underline_rect(bar), bar / 2.0f, bar / 2.0f),
-                                          brush_.get());
+            target_->FillRoundedRectangle(D2D1::RoundedRect(underline_rect(bar), bar / 2.0f, bar / 2.0f), brush_.get());
         }
     }
 
@@ -1540,8 +1545,10 @@ LRESULT StripWindow::describe(LPARAM lp) const noexcept {
         j.key("dragging").value(dragging_);
         const RECT chevron = chevron_rect();
         j.key("chevron");
-        if (IsRectEmpty(&chevron)) j.null();
-        else j.rect(chevron);
+        if (IsRectEmpty(&chevron))
+            j.null();
+        else
+            j.rect(chevron);
         j.key("tabs").begin_array();
         for (std::size_t i = 0; i < items_.size(); ++i) {
             const RECT r = tab_rect(i);
@@ -1747,7 +1754,8 @@ void StripWindow::on_paint() noexcept {
             if (!target_ && paint_failures_ <= 2) invalidate(nullptr);
         }
         if (measure) {
-            const auto area = static_cast<std::uint64_t>(rc.right - rc.left) * static_cast<std::uint64_t>(rc.bottom - rc.top);
+            const auto area =
+                static_cast<std::uint64_t>(rc.right - rc.left) * static_cast<std::uint64_t>(rc.bottom - rc.top);
             const double ms = perf::elapsed_ms(start, perf::now());
             if (ms > stats_.worst_ms) {
                 stats_.worst_bind_ms = phase_ms_[0];
@@ -2175,7 +2183,8 @@ void StripWindow::move_item(std::size_t from, std::size_t to) noexcept {
                     items_.begin() + static_cast<std::ptrdiff_t>(from) + 1,
                     items_.begin() + static_cast<std::ptrdiff_t>(to) + 1);
     } else {
-        std::rotate(items_.begin() + static_cast<std::ptrdiff_t>(to), items_.begin() + static_cast<std::ptrdiff_t>(from),
+        std::rotate(items_.begin() + static_cast<std::ptrdiff_t>(to),
+                    items_.begin() + static_cast<std::ptrdiff_t>(from),
                     items_.begin() + static_cast<std::ptrdiff_t>(from) + 1);
     }
     const auto remap = [from, to](std::size_t index) {
@@ -2286,8 +2295,7 @@ void StripWindow::restore_drag_order() noexcept {
     const std::size_t hover_at = origin_of(hover_);
     const std::size_t anchor_at = origin_of(anchor_index_);
     const bool pressed = press_index_ != no_index;
-    std::sort(items_.begin(), items_.end(),
-              [](const Item& a, const Item& b) { return a.drag_origin < b.drag_origin; });
+    std::sort(items_.begin(), items_.end(), [](const Item& a, const Item& b) { return a.drag_origin < b.drag_origin; });
     active_ = active_at;
     hover_ = hover_at;
     anchor_index_ = anchor_at;

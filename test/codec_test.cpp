@@ -157,9 +157,9 @@ int main() {
         check(back.active == 1, "active index");
         const TabExtra ea = decode_tab_extra(back.children[0].extra);
         check(ea.use_custom_title && ea.title == "Now playing \xE2\x99\xAA" && ea.hidden && ea.icon == 0xE8D6 &&
-                  ea.icon_font == "Segoe MDL2 Assets" && !ea.title_is_format &&
-                  ea.switch_on == SwitchOn::every_track && !ea.switch_on_stop && ea.pin == 2 &&
-                  ea.show_if == "[%video codec%]" && ea.switch_if == "$if($stricmp(%genre%,Instrumental),,1)",
+                  ea.icon_font == "Segoe MDL2 Assets" && !ea.title_is_format && ea.switch_on == SwitchOn::every_track &&
+                  !ea.switch_on_stop && ea.pin == 2 && ea.show_if == "[%video codec%]" &&
+                  ea.switch_if == "$if($stricmp(%genre%,Instrumental),,1)",
               "tab extra round-trips");
         const TabExtra eb = decode_tab_extra(back.children[1].extra);
         check(eb == TabExtra{}, "empty tab extra reads as defaults");
@@ -199,9 +199,8 @@ int main() {
     }
     {
         // Out-of-range enum and numeric values are rejected or clamped.
-        Bytes blob = {'B', 'T', 'A', 'B', 1, 0, 1, 0, 1, 0, 11, 0, 0, 0,
-                      1, 0, 1, 0, 9,              // position = 9 (invalid)
-                      5, 0, 2, 0, 0xFF, 0xFF};    // pad_x = 65535
+        Bytes blob = {'B', 'T', 'A', 'B', 1,    0,   1, 0, 1, 0, 11, 0, 0, 0, 1, 0, 1, 0, 9, // position = 9 (invalid)
+                      5,   0,   2,   0,   0xFF, 0xFF};                                       // pad_x = 65535
         const InstanceData back = decode_instance(blob);
         check(back.settings.position == StripPosition::top, "invalid enum keeps default");
         check(back.settings.pad_x == 64, "numeric setting clamped");
@@ -245,7 +244,8 @@ int main() {
 
         const Bytes old_on = {1, 0, 7, 0, 1, 0, 1};
         const Bytes old_off = {1, 0, 7, 0, 1, 0, 0};
-        check(decode_tab_extra(old_on).switch_on == SwitchOn::playback_starts, "older build's flag: when playback starts");
+        check(decode_tab_extra(old_on).switch_on == SwitchOn::playback_starts,
+              "older build's flag: when playback starts");
         check(decode_tab_extra(old_off).switch_on == SwitchOn::never, "older build's flag off: never");
         const Bytes new_first = {1, 0, 11, 0, 1, 0, 2, 7, 0, 1, 0, 1};
         const Bytes new_last = {1, 0, 7, 0, 1, 0, 1, 11, 0, 1, 0, 0};

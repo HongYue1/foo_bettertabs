@@ -12,9 +12,9 @@ advconfig_checkbox_factory_cached g_perf("Better Tabs: log performance to the co
                                          "foo_bettertabs.log_performance", guids::advconfig_perf,
                                          advconfig_branch::guid_branch_display, 0, false);
 
-advconfig_checkbox_factory_cached g_setredraw(
-    "Better Tabs: wrap tab switches in WM_SETREDRAW (experiment)", "foo_bettertabs.setredraw",
-    guids::advconfig_setredraw, advconfig_branch::guid_branch_display, 0, false);
+advconfig_checkbox_factory_cached g_setredraw("Better Tabs: wrap tab switches in WM_SETREDRAW (experiment)",
+                                              "foo_bettertabs.setredraw", guids::advconfig_setredraw,
+                                              advconfig_branch::guid_branch_display, 0, false);
 
 [[nodiscard]] double ticks_per_ms() noexcept {
     static const double value = [] {

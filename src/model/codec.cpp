@@ -32,9 +32,11 @@ void clamp(Settings& s) noexcept {
     if (s.hover_line_opacity != 0) s.hover_line_opacity = std::clamp<std::uint8_t>(s.hover_line_opacity, 10, 100);
     limit(s.hover_fade_ms, 50, 1000);
     if (s.hover_style == HoverStyle::plain) s.hover_style = HoverStyle::fill;
-    if (s.active_hover_fill_strength != 0) s.active_hover_fill_strength = std::clamp<std::uint8_t>(s.active_hover_fill_strength, 2, 100);
+    if (s.active_hover_fill_strength != 0)
+        s.active_hover_fill_strength = std::clamp<std::uint8_t>(s.active_hover_fill_strength, 2, 100);
     s.active_hover_line_width = (std::min)(s.active_hover_line_width, std::uint8_t{8});
-    if (s.active_hover_line_opacity != 0) s.active_hover_line_opacity = std::clamp<std::uint8_t>(s.active_hover_line_opacity, 10, 100);
+    if (s.active_hover_line_opacity != 0)
+        s.active_hover_line_opacity = std::clamp<std::uint8_t>(s.active_hover_line_opacity, 10, 100);
     if (s.font.tenths_pt != 0) limit(s.font.tenths_pt, 40, 720);
     limit(s.font.weight, 0, 1000);
 }
@@ -156,8 +158,7 @@ void field_bytes(Writer& w, std::uint16_t id, std::span<const std::uint8_t> v) {
     w.bytes(v.first(n));
 }
 void field_string(Writer& w, std::uint16_t id, const std::string& v) {
-    field_bytes(w, id,
-                std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(v.data()), v.size()));
+    field_bytes(w, id, std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(v.data()), v.size()));
 }
 
 [[nodiscard]] std::uint32_t read_uint(std::span<const std::uint8_t> v) noexcept {
@@ -375,9 +376,7 @@ bool read_setting(Settings& s, std::uint16_t id, std::span<const std::uint8_t> v
     case s_hide_delay: read_u16(v, s.hide_delay_ms); return true;
     case s_linger: read_u16(v, s.linger_ms); return true;
     case s_reveal_mode: read_enum(v, s.reveal_mode, RevealMode::push); return true;
-    case s_show_hide_animation:
-        read_enum(v, s.show_hide_animation, ShowHideAnimation::fade);
-        return true;
+    case s_show_hide_animation: read_enum(v, s.show_hide_animation, ShowHideAnimation::fade); return true;
     case s_accent_strength: read_u8(v, s.accent_strength); return true;
     case s_strip_background: read_enum(v, s.strip_background, StripBackground::accent_tint); return true;
     case s_background_argb: read_u32(v, s.background_argb); return true;
@@ -574,13 +573,9 @@ InstanceData decode_instance(std::span<const std::uint8_t> bytes) {
             break;
         }
 
-        case sec_state:
-            (void)s.u32(data.active);
-            break;
+        case sec_state: (void)s.u32(data.active); break;
 
-        default:
-            data.unknown_sections.push_back(RawField{tag, Bytes(body.begin(), body.end())});
-            break;
+        default: data.unknown_sections.push_back(RawField{tag, Bytes(body.begin(), body.end())}); break;
         }
     }
     return data;
@@ -620,9 +615,7 @@ TabExtra decode_tab_extra(std::span<const std::uint8_t> bytes) {
         case e_title_is_format: read_bool(v, extra.title_is_format); break;
         case e_hidden: read_bool(v, extra.hidden); break;
         case e_icon: read_u32(v, extra.icon); break;
-        case e_icon_font:
-            extra.icon_font.assign(reinterpret_cast<const char*>(v.data()), v.size());
-            break;
+        case e_icon_font: extra.icon_font.assign(reinterpret_cast<const char*>(v.data()), v.size()); break;
         case e_show_on_play: read_bool(v, on_play); break;
         case e_show_on_stop: read_bool(v, extra.switch_on_stop); break;
         case e_pin:

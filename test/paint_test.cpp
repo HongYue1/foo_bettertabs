@@ -130,10 +130,10 @@ HWND create_in_splitter(const Scene& s) {
     const DWORD hidden = panel_style & ~WS_VISIBLE;
     const HWND split = CreateWindowExW(WS_EX_CONTROLPARENT, L"pt_splitter", L"", hidden, content.left, content.top,
                                        content_w, content_h, s.container, nullptr, nullptr, nullptr);
-    g_host = CreateWindowExW(0, L"pt_host", L"", hidden, 0, 0, content_w / 2, content_h, split, nullptr, nullptr,
-                             nullptr);
-    CreateWindowExW(0, L"pt_plain", L"", hidden, content_w / 2, 0, content_w - content_w / 2, content_h, split,
-                    nullptr, nullptr, nullptr);
+    g_host =
+        CreateWindowExW(0, L"pt_host", L"", hidden, 0, 0, content_w / 2, content_h, split, nullptr, nullptr, nullptr);
+    CreateWindowExW(0, L"pt_plain", L"", hidden, content_w / 2, 0, content_w - content_w / 2, content_h, split, nullptr,
+                    nullptr, nullptr);
     pump();
     g = {};
     return split;

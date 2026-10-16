@@ -1,5 +1,6 @@
 @echo off
-rem Builds and runs the offline tests (codec, strip layout, strip render, WM_SHOWWINDOW, z-order).
+rem Builds and runs the offline tests (codec, strip layout, strip render, WM_SHOWWINDOW, z-order,
+rem WM_PAINT of a shown panel).
 rem The cover colour code has its own tests in ..\fb2k-common\test.
 rem Output: test\tests.out; render PNGs in test\out\render_*.png
 setlocal
@@ -17,6 +18,8 @@ cl %CL_FLAGS% /Fe:out\showwindow_test.exe showwindow_test.cpp /link /SUBSYSTEM:C
 if errorlevel 1 (type out\build_showwindow.txt & exit /b 1)
 cl %CL_FLAGS% /Fe:out\zorder_test.exe zorder_test.cpp /link /SUBSYSTEM:CONSOLE /MANIFEST:EMBED /MANIFESTINPUT:compat.manifest user32.lib > out\build_zorder.txt 2>&1
 if errorlevel 1 (type out\build_zorder.txt & exit /b 1)
+cl %CL_FLAGS% /Fe:out\paint_test.exe paint_test.cpp /link /SUBSYSTEM:CONSOLE user32.lib gdi32.lib > out\build_paint.txt 2>&1
+if errorlevel 1 (type out\build_paint.txt & exit /b 1)
 echo == codec == > tests.out
 out\codec_test.exe >> tests.out 2>&1
 set E1=%ERRORLEVEL%
@@ -32,5 +35,8 @@ set E4=%ERRORLEVEL%
 echo == zorder == >> tests.out
 out\zorder_test.exe >> tests.out 2>&1
 set E5=%ERRORLEVEL%
-echo EXIT=%E1% %E2% %E3% %E4% %E5% >> tests.out
+echo == paint == >> tests.out
+out\paint_test.exe >> tests.out 2>&1
+set E6=%ERRORLEVEL%
+echo EXIT=%E1% %E2% %E3% %E4% %E5% %E6% >> tests.out
 type tests.out

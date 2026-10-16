@@ -27,6 +27,7 @@
 #include "../platform/graphics.h"
 #include "../platform/logging.h"
 #include "../platform/perf.h"
+#include "../platform/repaint.h"
 #include "host_util.h"
 
 namespace bettertabs {
@@ -97,6 +98,8 @@ enum StyleCommand : unsigned {
 // Auto-hide timers: the component's only timers, and only while something is due.
 constexpr UINT_PTR timer_ah_delay = 0xB701;
 constexpr UINT_PTR timer_ah_frame = 0xB702;
+// Posted to ourselves when our window is shown, to paint the shown panel once the show is complete.
+constexpr UINT wm_paint_shown_panel = WM_APP + 0xB70;
 
 //! One DeferWindowPos batch that degrades to plain SetWindowPos calls if the batch fails.
 class WindowMoves {
@@ -637,6 +640,9 @@ void TabsCore::activate(Tab* next, bool from_user) noexcept {
         SendMessageW(self, WM_SETREDRAW, TRUE, 0);
         RedrawWindow(self, &content_, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_ERASE);
     }
+    // Showing it painted only what nothing covers: a host window that its own child covers got no
+    // WM_PAINT, and foo_vis_avs starts its timer from that one (platform/repaint.h).
+    if (next != nullptr && next->wnd != nullptr && (next != old || created)) invalidate_shown_panel(next->wnd);
     strip_.set_active(strip_index_of(next));
     // A newly created panel window starts on top of the z-order, above the auto-hide windows.
     if (created && auto_hide()) ah_raise();
@@ -909,6 +915,14 @@ void TabsCore::on_child_limits_changed(HWND wnd) noexcept {
     layout();
 }
 
+void TabsCore::post_paint_shown_panel() noexcept {
+    // Posted, so that it runs once the show is complete: a Columns UI splitter shows its children
+    // from its own WM_SHOWWINDOW, while it is still hidden itself.
+    const HWND self = core_wnd();
+    if (self == nullptr || paint_posted_) return;
+    paint_posted_ = PostMessageW(self, wm_paint_shown_panel, 0, 0) != FALSE;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Window.
 
@@ -919,6 +933,15 @@ bool TabsCore::core_message(HWND wnd, UINT msg, WPARAM wp, LPARAM lp, LRESULT& r
         case WM_CREATE: on_create(wnd); return true;
         case WM_DESTROY: on_destroy(); return true;
         case WM_SIZE: layout(); return true;
+        case WM_WINDOWPOSCHANGED:
+            // Shown by our parent: the shown panel needs what a tab switch gives it (activate).
+            // Not handled, so that DefWindowProc still sends WM_SIZE and WM_MOVE.
+            if ((reinterpret_cast<const WINDOWPOS*>(lp)->flags & SWP_SHOWWINDOW) != 0) post_paint_shown_panel();
+            break;
+        case wm_paint_shown_panel:
+            paint_posted_ = false;
+            if (active_ != nullptr && active_->wnd != nullptr && IsWindowVisible(wnd)) invalidate_shown_panel(active_->wnd);
+            return true;
         case WM_GETMINMAXINFO: {
             auto* mmi = reinterpret_cast<MINMAXINFO*>(lp);
             mmi->ptMinTrackSize.x = static_cast<LONG>(limits_.min_width);

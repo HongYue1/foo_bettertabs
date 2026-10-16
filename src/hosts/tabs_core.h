@@ -191,6 +191,9 @@ protected:
     [[nodiscard]] Tab* fallback_after_removal(std::size_t removed_index) const noexcept;
     void activate(Tab* next, bool from_user) noexcept;
     void ensure_active_valid() noexcept;
+    //! We were shown, or an ancestor was: paints the shown panel as a tab switch does, once the
+    //! show is complete.
+    void post_paint_shown_panel() noexcept;
     [[nodiscard]] bool want_strip() const noexcept;
     void layout() noexcept;
     [[nodiscard]] Limits compute_limits() const noexcept;
@@ -299,6 +302,8 @@ protected:
     //! Fill for transparent children (HostColours::layout).
     COLORREF child_background_{RGB(255, 255, 255)};
     bool in_create_{false};
+    //! post_paint_shown_panel() is pending.
+    bool paint_posted_{false};
     bool cover_subscribed_{false};
     //! The Settings::font the strip's font was last built with; refresh_font() when it differs.
     TabFont applied_font_{};

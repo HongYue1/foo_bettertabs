@@ -711,6 +711,8 @@ void DuiContainer::notify(const GUID& what, t_size param1, const void* param2, t
     } else if (what == ui_element_notify_visibility_changed) {
         // Only the shown tab changes visibility with us; the others stay hidden.
         forward_notify(what, param1, param2, param2size, true);
+        // An ancestor was shown, so our window got no WM_WINDOWPOSCHANGED of its own.
+        if (param1 != 0) post_paint_shown_panel();
     } else if (what == ui_element_notify_get_element_labels) {
         // The layout editing overlay: the shown child only (as foo_ui_std's tabs).
         if (active_ == nullptr || param2 == nullptr) return;

@@ -203,10 +203,14 @@ constexpr Tip tips[] = {
     {IDC_TAB_SHOW_IF, L"Title formatting: the tab is in the strip only while this gives some text for the playing "
                       L"track (or for none, stopped), such as $if(%isplaying%,1). Empty: always."},
     {IDC_TAB_SWITCH_ON, L"This tab becomes the active one when you start playback (play, next, a double-clicked "
-                        L"track), or with every new track, the next one of a playlist too."},
-    {IDC_TAB_ON_STOP, L"This tab becomes the active one when playback stops."},
-    {IDC_TAB_SWITCH_IF, L"Title formatting for the new track: playback switches to this tab only while it gives some "
-                        L"text. Tabs whose Show only if or Only if is set come before those without. Empty: always."},
+                        L"track), or with every new track, the next one of a playlist too. When several tabs ask "
+                        L"for it, the tip of Only if says which one wins."},
+    {IDC_TAB_ON_STOP, L"This tab becomes the active one when playback stops. When several tabs ask for it, the tip of "
+                      L"Only if says which one wins."},
+    {IDC_TAB_SWITCH_IF, L"Title formatting for the new track, or for the one that stopped: playback switches to this "
+                        L"tab only if it gives some text. When several tabs ask, one with a condition (this or Show "
+                        L"only if) wins over one without; among equals the shown tab stays, else the first one. "
+                        L"Empty: always."},
     // Animation
     {IDC_SWITCH_ANIM, L"The active tab's mark slides over to the new tab."},
     {IDC_SWITCH_MS, tip_ms},
@@ -1148,9 +1152,9 @@ void ConfigureDialog::update_enabled() {
                          IDC_TAB_SHOW_IF, IDC_TAB_SWITCH_ON, IDC_TAB_ON_STOP}) {
         enable(id, have);
     }
-    // Only if is about the new track: nothing to say for a tab that playback never switches to.
-    enable(IDC_TAB_SWITCH_IF,
-           have && state_.tabs[static_cast<std::size_t>(selected_)].extra.switch_on != SwitchOn::never);
+    // Nothing to say for a tab that playback never switches to.
+    const TabExtra* const extra = have ? &state_.tabs[static_cast<std::size_t>(selected_)].extra : nullptr;
+    enable(IDC_TAB_SWITCH_IF, extra != nullptr && (extra->switch_on != SwitchOn::never || extra->switch_on_stop));
     // Pinning moves the tab, which only a live container can follow (as Move up and Remove).
     enable(IDC_TAB_PIN, live_ && have);
     enable(IDC_REMOVE, live_ && have);

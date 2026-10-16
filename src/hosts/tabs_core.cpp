@@ -146,12 +146,12 @@ private:
 // Process-wide helpers, alive while at least one container has a window: one playback callback
 // and one keyboard filter however many containers there are.
 
-void broadcast(PlaybackEvent event) noexcept {
+void broadcast(PlaybackEvent event, const metadb_handle_ptr& stopped) noexcept {
     // A copy: following playback creates panel windows, which could add or remove containers.
     const std::vector<TabsCore*> list = TabsCore::live();
     for (TabsCore* container : list) {
         if (std::find(TabsCore::live().begin(), TabsCore::live().end(), container) != TabsCore::live().end()) {
-            container->on_playback(event);
+            container->on_playback(event, stopped);
         }
     }
 }
@@ -159,9 +159,9 @@ void broadcast(PlaybackEvent event) noexcept {
 //! Never from inside the play callback itself: following playback can create a panel, and a
 //! panel that registers its own play callback while the callbacks are being dispatched crashed
 //! foobar2000 (Artwork view, Item properties).
-void post(PlaybackEvent event) noexcept {
+void post(PlaybackEvent event, const metadb_handle_ptr& stopped = metadb_handle_ptr()) noexcept {
     try {
-        fb2k::inMainThread([event] { broadcast(event); });
+        fb2k::inMainThread([event, stopped] { broadcast(event, stopped); });
     } catch (...) {
     }
 }
@@ -171,7 +171,9 @@ public:
     PlaybackWatch()
         : play_callback_impl_base(flag_on_playback_starting | flag_on_playback_new_track | flag_on_playback_stop |
                                   flag_on_playback_pause | flag_on_playback_edited |
-                                  flag_on_playback_dynamic_info_track) {}
+                                  flag_on_playback_dynamic_info_track) {
+        playback_control::get()->get_now_playing(track_);
+    }
 
     //! Playback the user started: play, next, previous, a double-clicked track. Not the next
     //! track of a playlist, and not the session resumed when foobar2000 starts. Containers hear
@@ -179,14 +181,17 @@ public:
     void on_playback_starting(play_control::t_track_command command, bool) override {
         start_pending_ = command != play_control::track_command_resume;
     }
-    void on_playback_new_track(metadb_handle_ptr) override {
+    void on_playback_new_track(metadb_handle_ptr track) override {
+        track_ = track;
         post(std::exchange(start_pending_, false) ? PlaybackEvent::started : PlaybackEvent::new_track);
     }
     void on_playback_stop(play_control::t_stop_reason reason) override {
         if (reason == play_control::stop_reason_starting_another) return; // a new track follows
         start_pending_ = false;
+        const metadb_handle_ptr stopped = track_;
+        track_.release();
         // Not while foobar2000 shuts down: that would create panels only to destroy them.
-        if (reason != play_control::stop_reason_shutting_down) post(PlaybackEvent::stopped);
+        if (reason != play_control::stop_reason_shutting_down) post(PlaybackEvent::stopped, stopped);
     }
     void on_playback_pause(bool) override { post(PlaybackEvent::title); }
     void on_playback_edited(metadb_handle_ptr) override { post(PlaybackEvent::title); }
@@ -194,6 +199,8 @@ public:
 
 private:
     bool start_pending_{false};
+    //! The track playing: as playback stops, the Only if of the switch is about it.
+    metadb_handle_ptr track_;
 };
 
 //! Ctrl+Tab and Ctrl+Shift+Tab anywhere inside a container. The innermost container that takes
@@ -403,6 +410,16 @@ bool format_playing(const titleformat_object::ptr& script, pfc::string8& text) {
     NoTrackHook no_track;
     script->run(&no_track, text, nullptr);
     return false;
+}
+
+//! Runs `script` for `track` (its tags and technical info), or for none (NoTrackHook) if null.
+void format_track(const metadb_handle_ptr& track, const titleformat_object::ptr& script, pfc::string8& text) {
+    if (track.is_valid()) {
+        track->format_title(nullptr, text, script, nullptr);
+        return;
+    }
+    NoTrackHook no_track;
+    script->run(&no_track, text, nullptr);
 }
 
 [[nodiscard]] std::string_view text_view(const pfc::string8& text) noexcept {
@@ -661,13 +678,13 @@ void TabsCore::rename_tab(Tab* tab) noexcept {
     }
 }
 
-void TabsCore::on_playback(PlaybackEvent event) noexcept {
+void TabsCore::on_playback(PlaybackEvent event, const metadb_handle_ptr& stopped) noexcept {
     if (core_wnd() == nullptr) return;
     const bool titles = refresh_titles();
     const bool conditions = refresh_conditions();
     // Before the shown tab's neighbour takes over, should its Show only if have hidden it: no
     // panel is created only to be replaced.
-    Tab* const target = switch_target(event);
+    Tab* const target = switch_target(event, stopped);
     if (conditions) {
         conditions_changed(target);
         return;
@@ -676,15 +693,19 @@ void TabsCore::on_playback(PlaybackEvent event) noexcept {
     if (target != nullptr) activate(target, false);
 }
 
-bool TabsCore::switch_if_gives_text(Tab& tab) {
+bool TabsCore::switch_if_gives_text(Tab& tab, SwitchEvent what, const metadb_handle_ptr& stopped) {
     // One that does not compile runs its error text instead: it switches.
     compile_once(tab.switch_if_script, tab.switch_if_source, tab.extra.switch_if, "(invalid condition)");
     pfc::string8 text;
-    format_playing(tab.switch_if_script, text);
+    if (what == SwitchEvent::playback_stops) {
+        format_track(stopped, tab.switch_if_script, text);
+    } else {
+        format_playing(tab.switch_if_script, text);
+    }
     return !is_blank(text_view(text));
 }
 
-Tab* TabsCore::switch_target(PlaybackEvent event) noexcept {
+Tab* TabsCore::switch_target(PlaybackEvent event, const metadb_handle_ptr& stopped) noexcept {
     SwitchEvent what = SwitchEvent::new_track;
     switch (event) {
     case PlaybackEvent::started: what = SwitchEvent::playback_starts; break;
@@ -702,10 +723,10 @@ Tab* TabsCore::switch_target(PlaybackEvent event) noexcept {
             Tab& tab = *tabs_[i];
             if (!part(tab)) continue;
             OnlyIf only_if = OnlyIf::unset;
-            if (what != SwitchEvent::playback_stops && !is_blank(tab.extra.switch_if)) {
-                only_if = switch_if_gives_text(tab) ? OnlyIf::matches : OnlyIf::fails;
+            if (!is_blank(tab.extra.switch_if)) {
+                only_if = switch_if_gives_text(tab, what, stopped) ? OnlyIf::matches : OnlyIf::fails;
             }
-            ranks[i] = switch_rank(!is_blank(tab.extra.show_if), only_if, what);
+            ranks[i] = switch_rank(!is_blank(tab.extra.show_if), only_if);
         }
         const std::size_t pick = pick_switch_target(ranks, index_of(active_));
         return pick < tabs_.size() ? tabs_[pick].get() : nullptr;

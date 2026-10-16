@@ -138,11 +138,14 @@ one. Default UI leaves `layout` unset (falls back to the panel background).
   previous, a double click: `on_playback_starting` with any command but resume), at
   `on_playback_new_track`, so the title formatting has the track. Every other track is
   `new_track`: the next one of a playlist, the session resumed at startup. Stopping to start
-  another track (`stop_reason_starting_another`) is no stop.
+  another track (`stop_reason_starting_another`) is no stop. `PlaybackWatch` keeps the playing
+  track in `track_` (seeded from `get_now_playing` when it is created) and posts it with
+  `stopped`.
 - The rules are pure (`switch_rules.h`, `switch_test`): shown tabs whose `switch_on` (or
-  `switch_on_stop`) fits the event take part, minus those whose Only if gives no text (only track
-  events look at it). Rank 1 with a set Show only if or Only if, else 0; the best rank wins, the
-  active tab if it is among them, else the first. Several tabs may share an event.
+  `switch_on_stop`) fits the event take part, minus those whose Only if gives no text. Only if
+  runs for the new track, or as playback stops for the track that stopped. Rank 1 with a set
+  Show only if or Only if, else 0; the best rank wins, the active tab if it is among them, else
+  the first. Several tabs may share an event.
 - `on_playback` picks the target after the conditions ran and before the active tab's neighbour
   would take over: when a track hides the shown tab and switches to another, only that one is
   created (lazy children).
@@ -150,8 +153,9 @@ one. Default UI leaves `layout` unset (falls back to the panel background).
 ### Title formatting without a track
 
 Never `titleformat_object::run(nullptr, ...)`: it crashes. `format_playing` (titles, Show only if,
-Only if) passes `NoTrackHook`: with no track, fields are empty, and a blank title falls back to
-the panel's name.
+Only if) runs for the playing track, `format_track` (Only if as playback stops) for the track that
+stopped. Without a track both pass `NoTrackHook`: fields are empty, and a blank title falls back
+to the panel's name.
 
 ### Configure dialog
 

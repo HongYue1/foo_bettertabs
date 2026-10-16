@@ -30,7 +30,7 @@ struct Facts {
 std::size_t pick(const std::vector<Facts>& tabs, SwitchEvent event, std::size_t active) {
     std::vector<int> ranks;
     for (const Facts& t : tabs) {
-        ranks.push_back(t.shown && takes_part(t.on, t.on_stop, event) ? switch_rank(t.show_if_set, t.only_if, event)
+        ranks.push_back(t.shown && takes_part(t.on, t.on_stop, event) ? switch_rank(t.show_if_set, t.only_if)
                                                                       : no_rank);
     }
     return pick_switch_target(ranks, active);
@@ -61,18 +61,12 @@ int main() {
                   !takes_part(SwitchOn::never, true, playback_starts),
               "when playback stops: on its own");
     }
-    {
-        using enum SwitchEvent;
-        check(switch_rank(false, OnlyIf::unset, new_track) == 0, "no condition: rank 0");
-        check(switch_rank(true, OnlyIf::unset, new_track) == 1, "a Show only if: rank 1");
-        check(switch_rank(false, OnlyIf::matches, playback_starts) == 1, "an Only if with text: rank 1");
-        check(switch_rank(true, OnlyIf::fails, new_track) == no_rank &&
-                  switch_rank(false, OnlyIf::fails, playback_starts) == no_rank,
-              "an Only if without text: no switch, whatever the Show only if");
-        check(switch_rank(false, OnlyIf::fails, playback_stops) == 0 &&
-                  switch_rank(true, OnlyIf::fails, playback_stops) == 1,
-              "playback stops: Only if does not count, Show only if does");
-    }
+    check(switch_rank(false, OnlyIf::unset) == 0, "no condition: rank 0");
+    check(switch_rank(true, OnlyIf::unset) == 1, "a Show only if: rank 1");
+    check(switch_rank(false, OnlyIf::matches) == 1 && switch_rank(true, OnlyIf::matches) == 1,
+          "an Only if with text: rank 1");
+    check(switch_rank(true, OnlyIf::fails) == no_rank && switch_rank(false, OnlyIf::fails) == no_rank,
+          "an Only if without text: no switch, whatever the Show only if");
     {
         const std::array<int, 0> nothing{};
         check(pick_switch_target(nothing, 0) == 0, "no tabs: none");
@@ -87,18 +81,21 @@ int main() {
         check(pick_switch_target(zeros, 2) == 2, "rank 0 stays among rank 0");
     }
     {
-        // Video with Show only if [%video codec%], Lyrics with Only if
+        // Video with Show only if [$info(video_codec)], Lyrics with Only if
         // $if($stricmp(%genre%,Instrumental),,1), Slideshow with neither: all on every new track.
-        // Then Playlist, switched to when playback stops.
-        std::vector<Facts> tabs(4);
+        // Then Playlist and Properties, switched to when playback stops, Properties only if
+        // $if(%genre%,,1): a track that stops without a genre brings it up.
+        std::vector<Facts> tabs(5);
         Facts& video = tabs[0];
         Facts& lyrics = tabs[1];
         Facts& slideshow = tabs[2];
         Facts& playlist = tabs[3];
+        Facts& properties = tabs[4];
         video = {true, SwitchOn::every_track, false, true, OnlyIf::unset};
         lyrics = {true, SwitchOn::every_track, false, false, OnlyIf::matches};
         slideshow = {true, SwitchOn::every_track, false, false, OnlyIf::unset};
         playlist = {true, SwitchOn::never, true, false, OnlyIf::unset};
+        properties = {true, SwitchOn::never, true, false, OnlyIf::fails};
 
         check(pick(tabs, SwitchEvent::new_track, 2) == 0, "a sung video: Video, the first of the two that ask");
         check(pick(tabs, SwitchEvent::new_track, 1) == 1, "a sung video while Lyrics is shown: Lyrics stays");
@@ -107,9 +104,13 @@ int main() {
         lyrics.only_if = OnlyIf::fails;
         check(pick(tabs, SwitchEvent::playback_starts, 3) == 2, "an instrumental: Slideshow");
         check(pick(tabs, SwitchEvent::new_track, 2) == 2, "and the next instrumental keeps it");
-        check(pick(tabs, SwitchEvent::playback_stops, 2) == 3, "playback stops: Playlist");
+        check(pick(tabs, SwitchEvent::playback_stops, 2) == 3, "a track with a genre stops: Playlist");
+        properties.only_if = OnlyIf::matches;
+        check(pick(tabs, SwitchEvent::playback_stops, 2) == 4, "a track without a genre stops: Properties");
+        check(pick(tabs, SwitchEvent::new_track, 2) == 2, "Properties takes no part in a new track");
+        properties.only_if = OnlyIf::fails;
         playlist.shown = false;
-        check(pick(tabs, SwitchEvent::playback_stops, 2) == 4, "a hidden tab is not switched to");
+        check(pick(tabs, SwitchEvent::playback_stops, 2) == 5, "a hidden tab is not switched to");
     }
 
     std::printf("%s (%d failure%s)\n", g_failures == 0 ? "PASS" : "FAIL", g_failures, g_failures == 1 ? "" : "s");

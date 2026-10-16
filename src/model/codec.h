@@ -68,8 +68,9 @@ struct TabExtra {
     //! Show only if: title formatting for the playing track (for none while stopped). The tab is
     //! shown only while it gives some text (is_blank in switch_rules.h). Blank: always shown.
     std::string show_if;
-    //! Only if: title formatting for the new track. When set, switch_on switches to the tab only
-    //! while it gives some text, and the tab ranks before those without a condition.
+    //! Only if: title formatting for the track of the switch: the new one, or as playback stops
+    //! the one that stopped. When set, playback switches to the tab only if it gives some text,
+    //! and the tab ranks before those without a condition.
     std::string switch_if;
     std::vector<RawField> unknown;
 

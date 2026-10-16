@@ -108,7 +108,8 @@ public:
 
     [[nodiscard]] virtual HWND core_wnd() const noexcept = 0;
     //! From the process-wide playback watch: follow playback, re-evaluate formatted titles.
-    void on_playback(PlaybackEvent event) noexcept;
+    //! `stopped`: for PlaybackEvent::stopped, the track that stopped (null if none was open).
+    void on_playback(PlaybackEvent event, const metadb_handle_ptr& stopped) noexcept;
     //! Ctrl+Tab: the next (+1) or previous (-1) tab, wrapping. False when this container does
     //! not take it (switched off, fewer than two tabs), so an outer one can.
     bool cycle_tabs(int direction) noexcept;
@@ -187,10 +188,11 @@ protected:
     //! else the shown tab's neighbour if it went (as hiding it by hand does), an empty container
     //! if none is left, the layout.
     void conditions_changed(Tab* target = nullptr) noexcept;
-    //! Runs the tab's Only if (compiled once per text) for the playing track.
-    bool switch_if_gives_text(Tab& tab);
+    //! Runs the tab's Only if (compiled once per text) for the playing track, or as playback stops
+    //! for the track that stopped.
+    bool switch_if_gives_text(Tab& tab, SwitchEvent what, const metadb_handle_ptr& stopped);
     //! The tab that playback switches to for `event` (switch_rules.h), null for none.
-    [[nodiscard]] Tab* switch_target(PlaybackEvent event) noexcept;
+    [[nodiscard]] Tab* switch_target(PlaybackEvent event, const metadb_handle_ptr& stopped) noexcept;
     [[nodiscard]] bool tab_visible(const Tab& tab) const noexcept;
     [[nodiscard]] Tab* find_by_wnd(HWND wnd) const noexcept;
     [[nodiscard]] std::size_t index_of(const Tab* tab) const noexcept;

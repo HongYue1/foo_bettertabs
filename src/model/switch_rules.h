@@ -35,7 +35,8 @@ enum class SwitchEvent : std::uint8_t {
     playback_stops,
 };
 
-//! A tab's Only if (TabExtra::switch_if) for the new track.
+//! A tab's Only if (TabExtra::switch_if) for the track of the switch: the new one, or as playback
+//! stops the one that stopped.
 enum class OnlyIf : std::uint8_t { unset, matches, fails };
 
 //! The rank of a tab that does not take part in a switch.
@@ -53,10 +54,8 @@ inline constexpr int no_rank = -1;
 
 //! The rank of a shown tab that takes part: 1 when a condition of its own asks for it (a Show
 //! only if, which gives text while the tab is shown, or an Only if that gives text), 0 without
-//! one, no_rank when its Only if gives no text. Only if is about the new track: as playback
-//! stops it does not count.
-[[nodiscard]] constexpr int switch_rank(bool show_if_set, OnlyIf only_if, SwitchEvent event) noexcept {
-    if (event == SwitchEvent::playback_stops) only_if = OnlyIf::unset;
+//! one, no_rank when its Only if gives no text.
+[[nodiscard]] constexpr int switch_rank(bool show_if_set, OnlyIf only_if) noexcept {
     if (only_if == OnlyIf::fails) return no_rank;
     return show_if_set || only_if == OnlyIf::matches ? 1 : 0;
 }

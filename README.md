@@ -27,6 +27,8 @@
   starts or stops.
 - **Reorder, hide, pin and multi-select** tabs; drag a selection as one block. Pinned tabs stay
   in view at the start or the end of the strip.
+- **Tabs that come and go**: a tab can be in the strip only while title formatting for the playing
+  track gives some text (a video tab for videos only, say).
 - **Auto-hide**: the strip shows when the pointer reaches the edge.
 - **Light on resources**: a panel is created the first time its tab is shown, hidden tabs do no
   work, and nothing runs while idle.
@@ -77,6 +79,13 @@ and, on a tab, **Replace**, **Copy**, **Rename** and **Remove**. Right-click an 
   menu or on the Tabs page. They move only among themselves: dragging, the menu and Move up/down
   stop at the edge of the group, and in Columns UI's Layout page a panel moved out of its group
   goes back to it. A pinned tab without an icon shows a pin (Look page).
+- **Show only if** (Tabs page): title formatting for the playing track, or for no track while
+  stopped. The tab is in the strip only while it gives some text (spaces don't count); empty
+  means always. `$if(%isplaying%,1)` shows a tab during playback, `$if(%isplaying%,,1)` only when
+  stopped. It is checked when playback stops, pauses, goes to another track or the track's tags
+  change, not as the playback time runs. A tab it hides keeps its place and comes back by itself,
+  so Show hidden tab does not list it. If it was the shown tab, its neighbour is shown instead; if
+  no tab is left the container stays empty until one comes back.
 - **Tabs that follow playback**: on the Tabs page, a tab can be shown when playback starts or
   stops.
 - **Size in Columns UI**: the container is at least as large as its largest panel minimum and can

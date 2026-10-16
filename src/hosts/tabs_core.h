@@ -60,6 +60,11 @@ struct Tab {
     //! The compiled title when it is title formatting, and the text it was compiled from.
     titleformat_object::ptr script;
     std::string script_source;
+    //! The compiled Show only if (TabExtra::show_if), the text it was compiled from, and whether
+    //! it gave no text when it last ran: then the tab is not shown (tab_visible).
+    titleformat_object::ptr show_if_script;
+    std::string show_if_source;
+    bool condition_hidden{false};
     //! Removed in the open Configure dialog: not shown, deleted when it closes with OK.
     bool pending_removal{false};
 };
@@ -162,8 +167,15 @@ protected:
     bool ensure_window(Tab& tab) noexcept;
     void destroy_tab_window(Tab& tab) noexcept;
     void update_label(Tab& tab) noexcept;
-    //! Re-evaluates the title-formatted labels; rebuilds the strip if one changed.
-    void refresh_titles() noexcept;
+    //! Re-evaluates the title-formatted labels. True if one changed (the strip is not rebuilt).
+    bool refresh_titles() noexcept;
+    //! Runs the tab's Show only if (compiled once per text). True if that showed or hid the tab.
+    bool update_condition(Tab& tab) noexcept;
+    //! update_condition for every tab. True if any was shown or hidden.
+    bool refresh_conditions() noexcept;
+    //! After tabs were shown or hidden without the user: the strip, the shown tab's neighbour if
+    //! it went (as hiding it by hand does), an empty container if none is left, the layout.
+    void conditions_changed() noexcept;
     [[nodiscard]] bool tab_visible(const Tab& tab) const noexcept;
     [[nodiscard]] Tab* find_by_wnd(HWND wnd) const noexcept;
     [[nodiscard]] std::size_t index_of(const Tab* tab) const noexcept;
@@ -198,6 +210,9 @@ protected:
 
     void rebuild_strip() noexcept;
     [[nodiscard]] Tab* fallback_after_removal(std::size_t removed_index) const noexcept;
+    //! The shown tab was hidden (by hand, by its Show only if, in the Configure dialog): shows its
+    //! neighbour, or leaves the container empty and remembers it (saved_active_).
+    void leave_hidden_active() noexcept;
     void activate(Tab* next, bool from_user) noexcept;
     void ensure_active_valid() noexcept;
     //! We were shown, or an ancestor was: paints the shown panel as a tab switch does, once the

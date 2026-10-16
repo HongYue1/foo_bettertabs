@@ -478,6 +478,7 @@ enum ExtraId : std::uint16_t {
     e_show_on_play = 7,
     e_show_on_stop = 8,
     e_pin = 9,
+    e_show_if = 10,
 };
 
 } // namespace
@@ -594,6 +595,7 @@ Bytes encode_tab_extra(const TabExtra& extra) {
     field_u8(w, e_show_on_play, extra.show_on_play ? 1 : 0);
     field_u8(w, e_show_on_stop, extra.show_on_stop ? 1 : 0);
     field_u8(w, e_pin, extra.pin);
+    field_string(w, e_show_if, extra.show_if);
     write_raw_fields(w, extra.unknown);
     return out;
 }
@@ -619,6 +621,7 @@ TabExtra decode_tab_extra(std::span<const std::uint8_t> bytes) {
             read_u8(v, extra.pin);
             if (extra.pin > 2) extra.pin = 0;
             break;
+        case e_show_if: extra.show_if.assign(reinterpret_cast<const char*>(v.data()), v.size()); break;
         default: extra.unknown.push_back(RawField{id, Bytes(v.begin(), v.end())}); break;
         }
     });

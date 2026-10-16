@@ -1,6 +1,6 @@
 @echo off
-rem Builds and runs the offline tests (codec, tab order, strip layout, strip render, WM_SHOWWINDOW,
-rem z-order, WM_PAINT of a shown panel).
+rem Builds and runs the offline tests (codec, tab order, switching rules, strip layout, strip render,
+rem WM_SHOWWINDOW, z-order, WM_PAINT of a shown panel).
 rem The cover colour code has its own tests in ..\fb2k-common\test.
 rem Output: test\tests.out; render PNGs in test\out\render_*.png
 setlocal
@@ -12,6 +12,8 @@ cl %CL_FLAGS% /Fe:out\codec_test.exe codec_test.cpp ..\src\model\codec.cpp /link
 if errorlevel 1 (type out\build_codec.txt & exit /b 1)
 cl %CL_FLAGS% /Fe:out\order_test.exe order_test.cpp /link /SUBSYSTEM:CONSOLE > out\build_order.txt 2>&1
 if errorlevel 1 (type out\build_order.txt & exit /b 1)
+cl %CL_FLAGS% /Fe:out\switch_test.exe switch_test.cpp /link /SUBSYSTEM:CONSOLE > out\build_switch.txt 2>&1
+if errorlevel 1 (type out\build_switch.txt & exit /b 1)
 cl %CL_FLAGS% /Fe:out\layout_test.exe layout_test.cpp ..\src\strip\strip_layout.cpp /link /SUBSYSTEM:CONSOLE > out\build_layout.txt 2>&1
 if errorlevel 1 (type out\build_layout.txt & exit /b 1)
 cl %CL_FLAGS% /Fe:out\render_test.exe render_test.cpp ..\src\strip\strip_window.cpp ..\src\strip\strip_layout.cpp ..\src\platform\graphics.cpp /link /SUBSYSTEM:CONSOLE > out\build_render.txt 2>&1
@@ -28,20 +30,23 @@ set E1=%ERRORLEVEL%
 echo == order == >> tests.out
 out\order_test.exe >> tests.out 2>&1
 set E2=%ERRORLEVEL%
+echo == switch == >> tests.out
+out\switch_test.exe >> tests.out 2>&1
+set E3=%ERRORLEVEL%
 echo == layout == >> tests.out
 out\layout_test.exe >> tests.out 2>&1
-set E3=%ERRORLEVEL%
+set E4=%ERRORLEVEL%
 echo == render == >> tests.out
 out\render_test.exe >> tests.out 2>&1
-set E4=%ERRORLEVEL%
+set E5=%ERRORLEVEL%
 echo == showwindow == >> tests.out
 out\showwindow_test.exe >> tests.out 2>&1
-set E5=%ERRORLEVEL%
+set E6=%ERRORLEVEL%
 echo == zorder == >> tests.out
 out\zorder_test.exe >> tests.out 2>&1
-set E6=%ERRORLEVEL%
+set E7=%ERRORLEVEL%
 echo == paint == >> tests.out
 out\paint_test.exe >> tests.out 2>&1
-set E7=%ERRORLEVEL%
-echo EXIT=%E1% %E2% %E3% %E4% %E5% %E6% %E7% >> tests.out
+set E8=%ERRORLEVEL%
+echo EXIT=%E1% %E2% %E3% %E4% %E5% %E6% %E7% %E8% >> tests.out
 type tests.out

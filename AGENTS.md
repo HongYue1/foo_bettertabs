@@ -4,8 +4,8 @@
 
 - Build: `cmd //c build.bat Release x64` and `cmd //c build.bat Release Win32`. Read
   `build.log` / `build-Win32.log`. The build fails on post-Windows 7 imports on purpose.
-- Tests: `cd test && cmd //c build_tests.bat` (codec, tab order, strip layout, strip render,
-  WM_SHOWWINDOW, z-order, paint on show). Results in `test/tests.out`; every EXIT code must be 0.
+- Tests: `cd test && cmd //c build_tests.bat` (codec, tab order, switching rules, strip layout,
+  strip render, WM_SHOWWINDOW, z-order, paint on show). Results in `test/tests.out`; every EXIT code must be 0.
 - Package: `cmd //c package.bat` -> `dist/foo_bettertabs.fb2k-component` (x86 at the root, x64
   in `x64/`) and `dist/symbols/*.pdb`. Version in `src/version.h`.
 - Cover colour and contrast come from `../fb2k-common` (shared with Enhanced Playlist Tabs, Media
@@ -95,10 +95,26 @@ one. Default UI leaves `layout` unset (falls back to the panel background).
 - The Pin drop-down needs a live container, like Move up and Remove: pinning reorders the tabs,
   which the dialog from Columns UI's Layout page (no window yet) can't do.
 
+### Show only if
+
+- `TabExtra::show_if`, compiled once per text into `Tab::show_if_script` (`update_condition`).
+  `Tab::condition_hidden` is the last result and part of `tab_visible`; `extra.hidden` stays the
+  hide by hand, so Show hidden tab lists only tabs hidden by hand that their condition allows.
+- `on_playback` re-runs the conditions on the stop and title events (new track, pause, tag edits,
+  dynamic info), not on the start event: the track is not open yet, so every track condition
+  would be blank for a moment and its tab's neighbour would flash up before the new track's title
+  event brings the tab back. No playback time events, so nothing runs while a track plays.
+- When the shown tab goes, its neighbour is shown (`fallback_after_removal`, as for a hide by
+  hand). With none left the container is empty and `saved_active_` keeps that tab, which
+  `ensure_active_valid` shows again when it comes back. The last-tab rule is only for hiding by
+  hand. `activate()` ignores a tab that is not shown while the shown one still is (it used to
+  blank the container).
+
 ### Title formatting without a track
 
-Never `titleformat_object::run(nullptr, ...)` (crashes; fixed in 0.6.2). `update_label` passes
-`NoTrackHook`: with no track, fields are empty and a blank result falls back to the panel's name.
+Never `titleformat_object::run(nullptr, ...)` (crashes; fixed in 0.6.2). `format_playing` (titles
+and Show only if) passes `NoTrackHook`: with no track, fields are empty, and a blank title falls
+back to the panel's name.
 
 ### Dialog labels in dark mode
 
@@ -199,6 +215,7 @@ in dark mode (fixed in 0.6.1).
 - `codec_test`: settings and tabs survive a round trip, fields from newer versions are kept, and
   damaged data falls back to defaults.
 - `order_test`: pin groups (`src/model/tab_order.h`): where pinning and unpinning move a tab.
+- `switch_test`: the rules in `src/model/switch_rules.h` (what counts as no text).
 - `layout_test`: tab positions for each width mode and alignment, overflow, and pinned tabs that
   stay in view.
 - `render_test`: renders the strip offline, times it, counts allocations in the paint path and
@@ -223,6 +240,7 @@ The cover colour and contrast code has its own tests in `fb2k-common\test\`.
 | `src/model/cover_accent.h`, `colour.h` | Accent colour from the cover (forwarders to `fb2k-common`) |
 | `src/model/font_size.h` | Point size behind a GDI font height (Fonts page Default) |
 | `src/model/tab_order.h` | Pin groups: where pinned tabs go |
+| `src/model/switch_rules.h` | Show only if: what counts as no text |
 | `src/strip/strip_window.cpp` | The strip: drawing, input, tooltips |
 | `src/strip/strip_layout.cpp` | Tab positions and overflow |
 | `src/strip/hot_zone.cpp` | The auto-hide hot zone |

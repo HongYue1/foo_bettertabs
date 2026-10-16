@@ -26,6 +26,7 @@
 #include "fbc/fonts.h"
 
 #include "../../resource.h"
+#include "../model/switch_rules.h"
 #include "../model/tab_order.h"
 #include "configure_dialog.h"
 
@@ -175,6 +176,8 @@ constexpr Tip tips[] = {
                   L"Map is missing)."},
     {IDC_TAB_PIN, L"Pinned tabs keep to the start or the end of the strip and move only among themselves."},
     {IDC_TAB_HIDDEN, L"The tab leaves the strip; Show hidden tab in the strip menu brings it back."},
+    {IDC_TAB_SHOW_IF, L"Title formatting: the tab is in the strip only while this gives some text for the playing "
+                      L"track (or for none, stopped), such as $if(%isplaying%,1). Empty: always."},
     {IDC_TAB_ON_PLAY, L"This tab becomes the active one when playback starts."},
     {IDC_TAB_ON_STOP, L"This tab becomes the active one when playback stops."},
     // Animation
@@ -1160,7 +1163,7 @@ void ConfigureDialog::update_enabled() {
 
     const bool have = selected_ >= 0 && static_cast<std::size_t>(selected_) < state_.tabs.size();
     for (const int id : {IDC_TAB_TITLE, IDC_TAB_TITLE_HELP, IDC_TAB_FORMAT, IDC_TAB_ICON, IDC_CHARMAP,
-                         IDC_TAB_HIDDEN, IDC_TAB_ON_PLAY, IDC_TAB_ON_STOP}) {
+                         IDC_TAB_HIDDEN, IDC_TAB_SHOW_IF, IDC_TAB_ON_PLAY, IDC_TAB_ON_STOP}) {
         enable(id, have);
     }
     // Pinning moves the tab, which only a live container can follow (as Move up and Remove).
@@ -1182,6 +1185,7 @@ std::wstring ConfigureDialog::tab_line(const TabEdit& tab) const {
     std::wstring line = tab.panel_name;
     if (tab.extra.pin != 0) line += L" (pinned)";
     if (tab.extra.hidden) line += L" (hidden)";
+    if (!is_blank(tab.extra.show_if)) line += L" (conditional)";
     line += L'\t';
     if (tab.extra.use_custom_title) line += to_wide(tab.extra.title);
     return line;
@@ -1218,6 +1222,7 @@ void ConfigureDialog::tab_to_controls() {
     ::SetWindowTextW(control(IDC_TAB_ICON), format_icon(e.icon).c_str());
     select(IDC_TAB_PIN, selected_ >= 0 ? e.pin : -1);
     check(IDC_TAB_HIDDEN, e.hidden);
+    ::SetWindowTextW(control(IDC_TAB_SHOW_IF), to_wide(e.show_if).c_str());
     check(IDC_TAB_ON_PLAY, e.show_on_play);
     check(IDC_TAB_ON_STOP, e.show_on_stop);
     loading_ = false;
@@ -1243,6 +1248,7 @@ void ConfigureDialog::tab_from_controls(int id) {
         }
     }
     e.hidden = checked(IDC_TAB_HIDDEN);
+    e.show_if = to_utf8(window_text(control(IDC_TAB_SHOW_IF)));
     e.show_on_play = checked(IDC_TAB_ON_PLAY);
     e.show_on_stop = checked(IDC_TAB_ON_STOP);
     // One tab per event: the last one ticked.
@@ -1425,6 +1431,7 @@ void ConfigureDialog::on_command(UINT code, int id, CWindow) {
         return;
     case IDC_TAB_TITLE:
     case IDC_TAB_ICON:
+    case IDC_TAB_SHOW_IF:
         if (code == EN_CHANGE) {
             tab_from_controls(id);
             changed();

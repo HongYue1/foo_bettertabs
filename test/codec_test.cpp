@@ -114,6 +114,7 @@ InstanceData sample() {
     ea.icon_font = "Segoe MDL2 Assets";
     ea.show_on_play = true;
     ea.pin = 2;
+    ea.show_if = "[%video codec%]";
     a.extra = encode_tab_extra(ea);
     ChildRecord b;
     b.guid = guid_b;
@@ -156,7 +157,7 @@ int main() {
         const TabExtra ea = decode_tab_extra(back.children[0].extra);
         check(ea.use_custom_title && ea.title == "Now playing \xE2\x99\xAA" && ea.hidden && ea.icon == 0xE8D6 &&
                   ea.icon_font == "Segoe MDL2 Assets" && !ea.title_is_format && ea.show_on_play &&
-                      !ea.show_on_stop && ea.pin == 2,
+                      !ea.show_on_stop && ea.pin == 2 && ea.show_if == "[%video codec%]",
               "tab extra round-trips");
         const TabExtra eb = decode_tab_extra(back.children[1].extra);
         check(eb == TabExtra{}, "empty tab extra reads as defaults");

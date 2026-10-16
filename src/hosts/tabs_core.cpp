@@ -24,6 +24,7 @@
 
 #include "../model/colour.h"
 #include "../model/font_size.h"
+#include "../model/switch_rules.h"
 #include "../model/tab_order.h"
 #include "../platform/graphics.h"
 #include "../platform/logging.h"
@@ -321,6 +322,7 @@ void TabsCore::reload(InstanceData&& data) {
     load(std::move(data));
     if (!live) return;
     for (auto& tab : tabs_) host_prepare(*tab);
+    refresh_conditions();
     strip_.set_settings(strip_settings());
     update_cover_subscription();
     refresh_colours();
@@ -400,6 +402,21 @@ public:
     }
 };
 
+//! Runs `script` for the playing track, or for none (NoTrackHook) when nothing plays: false then.
+bool format_playing(const titleformat_object::ptr& script, pfc::string8& text) {
+    if (playback_control::get()->playback_format_title(nullptr, text, script, nullptr,
+                                                       playback_control::display_level_all)) {
+        return true;
+    }
+    NoTrackHook no_track;
+    script->run(&no_track, text, nullptr);
+    return false;
+}
+
+[[nodiscard]] std::string_view text_view(const pfc::string8& text) noexcept {
+    return std::string_view(text.get_ptr(), text.get_length());
+}
+
 } // namespace
 
 void TabsCore::update_label(Tab& tab) noexcept {
@@ -417,18 +434,12 @@ void TabsCore::update_label(Tab& tab) noexcept {
             }
             pfc::string8 text;
             // The playing track while there is one; otherwise the script runs without a track
-            // (fields are empty, so $if() and the like can show something else).
-            if (!playback_control::get()->playback_format_title(nullptr, text, tab.script, nullptr,
-                                                                playback_control::display_level_all)) {
-                NoTrackHook no_track;
-                tab.script->run(&no_track, text, nullptr);
-                // Nothing playing and the script gave nothing (a plain %title%): the panel's own
-                // name rather than a blank tab. A script with its own fallback text keeps it.
-                if (std::all_of(text.get_ptr(), text.get_ptr() + text.get_length(),
-                                [](char c) { return c == ' ' || c == '\t'; })) {
-                    tab.label = host_child_label(tab);
-                    return;
-                }
+            // (fields are empty, so $if() and the like can show something else). Nothing playing
+            // and the script gave nothing (a plain %title%): the panel's own name rather than a
+            // blank tab. A script with its own fallback text keeps it.
+            if (!format_playing(tab.script, text) && is_blank(text_view(text))) {
+                tab.label = host_child_label(tab);
+                return;
             }
             tab.label = widen(text.get_ptr());
             return;
@@ -440,20 +451,71 @@ void TabsCore::update_label(Tab& tab) noexcept {
     }
 }
 
-void TabsCore::refresh_titles() noexcept {
+bool TabsCore::refresh_titles() noexcept {
     bool changed = false;
     for (auto& tab : tabs_) {
         if (!tab->script.is_valid()) continue;
-        const std::wstring before = tab->label;
-        update_label(*tab);
-        changed = changed || tab->label != before;
+        try {
+            const std::wstring before = tab->label;
+            update_label(*tab);
+            changed = changed || tab->label != before;
+        } catch (...) {
+            changed = true;
+        }
     }
-    if (changed && core_wnd() != nullptr) rebuild_strip();
+    return changed;
+}
+
+bool TabsCore::update_condition(Tab& tab) noexcept {
+    const bool before = tab.condition_hidden;
+    try {
+        if (is_blank(tab.extra.show_if)) {
+            tab.show_if_script.release();
+            tab.show_if_source.clear();
+            tab.condition_hidden = false;
+        } else {
+            if (!tab.show_if_script.is_valid() || tab.show_if_source != tab.extra.show_if) {
+                tab.show_if_script.release();
+                // One that does not compile runs its error text instead, which shows the tab.
+                titleformat_compiler::get()->compile_safe_ex(tab.show_if_script, tab.extra.show_if.c_str(),
+                                                            "(invalid condition)");
+                tab.show_if_source = tab.extra.show_if;
+            }
+            pfc::string8 text;
+            format_playing(tab.show_if_script, text);
+            tab.condition_hidden = is_blank(text_view(text));
+        }
+    } catch (...) {
+        tab.condition_hidden = false;
+    }
+    return tab.condition_hidden != before;
+}
+
+bool TabsCore::refresh_conditions() noexcept {
+    bool changed = false;
+    for (auto& tab : tabs_) changed = update_condition(*tab) || changed;
+    return changed;
+}
+
+void TabsCore::conditions_changed() noexcept {
+    if (core_wnd() == nullptr) return;
+    if (!settings_.lazy_children) {
+        for (auto& tab : tabs_) {
+            if (tab_visible(*tab)) ensure_window(*tab);
+        }
+    }
+    rebuild_strip();
+    // With no tab left the container is empty until one comes back: the last tab rule is for
+    // hiding by hand.
+    leave_hidden_active();
+    ensure_active_valid();
+    layout();
+    limits_changed();
 }
 
 
 bool TabsCore::tab_visible(const Tab& tab) const noexcept {
-    return !tab.extra.hidden && !tab.pending_removal && host_present(tab);
+    return !tab.extra.hidden && !tab.condition_hidden && !tab.pending_removal && host_present(tab);
 }
 
 Tab* TabsCore::find_by_wnd(HWND wnd) const noexcept {
@@ -518,9 +580,9 @@ void TabsCore::set_tab_hidden(Tab* tab, bool hidden) noexcept {
     tab->extra.hidden = hidden;
     if (core_wnd() == nullptr) return;
     rebuild_strip();
-    if (hidden && tab == active_) {
-        activate(fallback_after_removal(index), false);
-    } else if (!hidden) {
+    if (hidden) {
+        leave_hidden_active();
+    } else {
         host_prepare(*tab);
         rebuild_strip();
         activate(tab, true);
@@ -608,6 +670,14 @@ void TabsCore::rename_tab(Tab* tab) noexcept {
 
 void TabsCore::on_playback(PlaybackEvent event) noexcept {
     if (core_wnd() == nullptr) return;
+    const bool titles = refresh_titles();
+    // Not as playback starts: the track is not open yet (it runs for none), and its title event
+    // follows. Hiding a tab for that moment would flash the panel beside it.
+    if (event != PlaybackEvent::started && refresh_conditions()) {
+        conditions_changed();
+    } else if (titles) {
+        rebuild_strip();
+    }
     if (event != PlaybackEvent::title) {
         for (const auto& tab : tabs_) {
             const bool wanted = event == PlaybackEvent::started ? tab->extra.show_on_play : tab->extra.show_on_stop;
@@ -617,7 +687,6 @@ void TabsCore::on_playback(PlaybackEvent event) noexcept {
             }
         }
     }
-    refresh_titles();
 }
 
 bool TabsCore::cycle_tabs(int direction) noexcept {
@@ -641,6 +710,16 @@ Tab* TabsCore::fallback_after_removal(std::size_t removed_index) const noexcept 
     return nullptr;
 }
 
+void TabsCore::leave_hidden_active() noexcept {
+    if (active_ == nullptr || tab_visible(*active_)) return;
+    const std::size_t index = index_of(active_);
+    Tab* const next = fallback_after_removal(index);
+    // None left: the container is empty, and shows this tab again when it is back, as when the
+    // layout is loaded (remember_active).
+    if (next == nullptr && index != no_index) saved_active_ = static_cast<std::uint32_t>(index);
+    activate(next, false);
+}
+
 void TabsCore::ensure_active_valid() noexcept {
     if (active_ != nullptr && index_of(active_) == no_index) active_ = nullptr; // defensive
     if (active_ != nullptr && tab_visible(*active_)) return;
@@ -660,7 +739,11 @@ void TabsCore::activate(Tab* next, bool from_user) noexcept {
         active_ = next;
         return;
     }
-    if (next != nullptr && !tab_visible(*next)) next = nullptr;
+    if (next != nullptr && !tab_visible(*next)) {
+        // Hidden, by hand or by its Show only if: the shown tab stays if it can.
+        if (active_ != nullptr && tab_visible(*active_)) return;
+        next = nullptr;
+    }
     Tab* const old = active_;
     if (next == old && (next == nullptr || next->wnd != nullptr)) return;
 
@@ -1097,6 +1180,7 @@ void TabsCore::on_create(HWND wnd) noexcept {
         step(4);
         GetClientRect(wnd, &content_);
         for (auto& tab : tabs_) host_prepare(*tab);
+        refresh_conditions();
         step(5);
         rebuild_strip();
         layout();
@@ -1367,6 +1451,7 @@ Tab* TabsCore::insert_tab(std::size_t index, std::unique_ptr<Tab> tab, bool acti
     group_pinned_tabs();
     if (core_wnd() == nullptr) return raw;
     host_prepare(*raw);
+    update_condition(*raw);
     if (!settings_.lazy_children && tab_visible(*raw)) ensure_window(*raw);
     rebuild_strip();
     if (activate_it) activate(raw, true);
@@ -1418,6 +1503,7 @@ void TabsCore::replace_tab(std::size_t index, std::unique_ptr<Tab> tab) noexcept
     group_pinned_tabs();
     if (core_wnd() == nullptr) return;
     host_prepare(*raw);
+    update_condition(*raw);
     if (!settings_.lazy_children && tab_visible(*raw)) ensure_window(*raw);
     rebuild_strip();
     if (was_active) activate(raw, false);
@@ -1597,8 +1683,9 @@ void TabsCore::show_tab_menu(std::size_t strip_index, POINT screen, bool with_pa
                 AppendMenuW(menu, MF_STRING | last, cmd_move_forward, side ? L"Move down" : L"Move right");
                 pin_menu(clicked->extra.pin, clicked->extra.pin != 0, false);
             }
+            // Hidden by hand. Not those their Show only if hides: they come back by themselves.
             for (const auto& tab : tabs_) {
-                if (tab->extra.hidden) hidden.push_back(tab.get());
+                if (tab->extra.hidden && !tab->condition_hidden) hidden.push_back(tab.get());
             }
             if (!hidden.empty()) {
                 if (HMENU sub = CreatePopupMenu(); sub != nullptr) {
@@ -1991,6 +2078,7 @@ void TabsCore::preview(const ConfigureState& state) noexcept {
                 if (tab.pending_removal) continue;
                 tab.extra = state.tabs[i].extra;
                 update_label(tab);
+                update_condition(tab);
             }
             // The dialog keeps its list in pin groups; this only catches what it did not.
             group_pinned_tabs();
@@ -2007,6 +2095,7 @@ void TabsCore::preview(const ConfigureState& state) noexcept {
         }
         ah_update_mode();
         rebuild_strip();
+        leave_hidden_active();
         ensure_active_valid();
         layout();
         limits_changed();

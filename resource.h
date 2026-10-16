@@ -77,6 +77,7 @@
 #define IDC_REMOVE 1061
 #define IDC_CHARMAP 1062
 #define IDC_TAB_PIN 1063
+#define IDC_TAB_SHOW_IF 1064
 
 // Panels, Input, Animation
 #define IDC_WHEEL 1070

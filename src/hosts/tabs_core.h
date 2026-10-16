@@ -234,6 +234,9 @@ protected:
     //! neighbour, or leaves the container empty and remembers it (saved_active_).
     void leave_hidden_active() noexcept;
     void activate(Tab* next, bool from_user) noexcept;
+    //! The keyboard focus to `tab`'s panel (host_util.h focus_target); a panel that takes none
+    //! leaves it to the strip if `or_strip`, else takes it itself.
+    void focus_panel(const Tab& tab, bool or_strip) noexcept;
     void ensure_active_valid() noexcept;
     //! We were shown, or an ancestor was: paints the shown panel as a tab switch does, once the
     //! show is complete.
@@ -273,6 +276,7 @@ protected:
 
     // StripListener
     void on_strip_activate(std::size_t index) noexcept override;
+    void on_strip_click() noexcept override;
     void on_strip_step(int direction) noexcept override;
     void on_strip_menu(std::size_t index, POINT screen) noexcept override;
     void on_strip_overflow(POINT screen) noexcept override;

@@ -77,6 +77,18 @@ Columns UI's layout background (RGB(51, 51, 51) dark, `COLOR_BTNFACE` light; `ho
 update it if Columns UI changes. The divider width is Columns UI's own setting: don't add a second
 one. Default UI leaves `layout` unset (falls back to the panel background).
 
+### Keyboard focus
+
+- `CtrlTabFilter` (a `message_filter`) hands Ctrl+Tab to the innermost container around the
+  focus window that can switch; Enhanced Playlist Tabs does the same for its elements.
+- A switch takes the focus along when it was in the old panel (or on the container window):
+  `focus_panel` gives it to the panel or its first tab stop (`focus_target`), else to the strip,
+  and never to a hidden auto-hide strip (it would pin itself shown).
+- A plain click on the strip (`on_strip_click`: a tab or empty space, after the switch; a press
+  on a selected tab on its release) brings the focus in from outside the container. Under
+  auto-hide a panel without a tab stop takes it itself, not the strip. Focus already inside stays
+  where it is: a nested container keeps Ctrl+Tab until the outer one switches tabs.
+
 ### Selection and block drag
 
 - Strip items have no keys: the selection is a flag per item and the Shift anchor is an index.

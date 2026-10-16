@@ -852,14 +852,8 @@ void TabsCore::activate(Tab* next, bool from_user) noexcept {
     if (created) limits_changed();
 
     if (next != nullptr && next->wnd != nullptr && (focus_in_old || (from_user && focus == self))) {
-        HWND target = next->wnd;
-        if ((GetWindowLongPtrW(target, GWL_STYLE) & WS_TABSTOP) == 0) {
-            target = GetNextDlgTabItem(next->wnd, next->wnd, FALSE);
-        }
-        const bool ok = target != nullptr && (target == next->wnd || IsChild(next->wnd, target)) &&
-                        (GetWindowLongPtrW(target, GWL_STYLE) & WS_TABSTOP) != 0;
         // A hidden auto-hide strip must not take the focus: it would pin itself shown.
-        SetFocus(ok ? target : (auto_hide() && !ah_shown_ ? next->wnd : strip_.hwnd()));
+        focus_panel(*next, !auto_hide() || ah_shown_);
     }
     if (from_user) ah_note_switch();
 
@@ -900,6 +894,11 @@ void TabsCore::activate(Tab* next, bool from_user) noexcept {
         if (setredraw) f << " [WM_SETREDRAW]";
         log::info(f.get_ptr());
     }
+}
+
+void TabsCore::focus_panel(const Tab& tab, bool or_strip) noexcept {
+    const HWND target = focus_target(tab.wnd);
+    SetFocus(target != nullptr ? target : (or_strip && strip_.hwnd() != nullptr ? strip_.hwnd() : tab.wnd));
 }
 
 bool TabsCore::show_child(HWND wnd) noexcept {
@@ -1590,6 +1589,21 @@ void TabsCore::reorder_tabs(const std::size_t* order, std::size_t count) noexcep
 
 void TabsCore::on_strip_activate(std::size_t index) noexcept {
     if (index < visible_.size()) activate(tabs_[visible_[index]].get(), true);
+}
+
+void TabsCore::on_strip_click() noexcept {
+    // The keyboard focus elsewhere (another panel, another container) comes into this container,
+    // so Ctrl+Tab switches these tabs. Inside it already, it stays where it is.
+    const HWND self = core_wnd();
+    if (self == nullptr) return;
+    const HWND focus = GetFocus();
+    if (focus != nullptr && (focus == self || IsChild(self, focus) != FALSE)) return;
+    // Not to an auto-hide strip: it would stay shown for as long as it had the focus.
+    if (active_ != nullptr && active_->wnd != nullptr) {
+        focus_panel(*active_, !auto_hide());
+    } else if (!auto_hide() && strip_.hwnd() != nullptr) {
+        SetFocus(strip_.hwnd());
+    }
 }
 
 void TabsCore::on_strip_step(int direction) noexcept {

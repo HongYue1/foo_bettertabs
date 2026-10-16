@@ -58,11 +58,11 @@ page that comes with Better Tabs at the section for the page you are on.
 
 | Key / mouse | Action |
 | --- | --- |
-| Click a tab | Show it |
+| Click a tab | Show it, and bring the keyboard focus into the container |
 | Ctrl+click / Shift+click | Add a tab to or take it out of the selection / select a range |
 | Click empty strip space, Esc | Clear the selection |
 | Mouse wheel | Previous / next tab |
-| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab, while the focus is inside the container |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab, while the focus is inside the container (a click on the strip brings it there) |
 | Middle click | Nothing, or hide the tab (Input page) |
 | Drag a tab | Reorder; a selected tab brings the whole selection along; Esc cancels |
 | Right-click the strip | Tab list, rename, hide, move, pin, show hidden tab, Appearance, Configure |

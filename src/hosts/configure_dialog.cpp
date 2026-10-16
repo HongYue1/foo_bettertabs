@@ -232,7 +232,7 @@ constexpr Tip tips[] = {
     {IDC_WHEEL, L"The wheel over the strip switches to the next or previous tab."},
     {IDC_DRAG, L"Drag a tab to move it; a selected tab brings the whole selection along. Esc cancels."},
     {IDC_CTRL_TAB, L"Ctrl+Tab and Ctrl+Shift+Tab switch to the next and the previous tab while the keyboard focus is "
-                   L"inside the container."},
+                   L"inside the container; a click on the strip brings it there."},
     // Visibility
     {IDC_VISIBILITY, L"Only with two or more tabs: no strip for a single tab. Auto-hide: the strip shows when the "
                      L"pointer reaches its edge."},

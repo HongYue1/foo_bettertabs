@@ -28,6 +28,7 @@
 #include "../platform/logging.h"
 #include "../platform/perf.h"
 #include "../platform/repaint.h"
+#include "../platform/window_rect.h"
 #include "host_util.h"
 
 namespace bettertabs {
@@ -358,7 +359,7 @@ bool TabsCore::ensure_window(Tab& tab) noexcept {
         }
         SetWindowLongPtrW(wnd, GWL_STYLE, GetWindowLongPtrW(wnd, GWL_STYLE) | WS_CLIPSIBLINGS);
         tab.wnd = wnd;
-        tab.applied = content_;
+        tab.applied = window_rect_in(wnd, self); // not content_: a panel may ignore its position
         host_query_limits(tab);
         update_label(tab);
         return true;

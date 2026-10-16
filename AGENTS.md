@@ -34,6 +34,11 @@ no update region. The container repaints the same way when it is shown itself
 posted, because a CUI splitter shows its children before it is visible itself. Test:
 `test/paint_test.cpp`.
 
+A new panel's window is not always where the host asked for it: OpenLyrics' Columns UI panel
+ignores the position and starts with no size. `ensure_window` reads the window's rectangle
+(`window_rect_in`, `src/platform/window_rect.h`) instead of assuming the content rectangle, so the
+switch that shows the panel sizes it. Test: `test/position_test.cpp`.
+
 ### Size limits
 
 `TabsCore::compute_limits`: min = largest min, max = **largest** max of the created tabs (unlike
@@ -274,6 +279,8 @@ the panel's name.
 - `showwindow_test`, `zorder_test`: the window messages the tab switching relies on.
 - `paint_test`: a panel shown by a tab switch gets `WM_PAINT` in a host window that its child
   covers, in a message loop that peeks like foobar2000's.
+- `position_test`: a new panel that ignored the position it was created at is sized by the switch
+  that shows it; one that took it is not moved again (also in a mirrored window).
 
 Notes for the render test: pump only `WM_TIMER` for the strip (the real pointer is elsewhere, and
 a posted `WM_MOUSELEAVE` ends the hover); a test that needs the title as drawn sets
@@ -304,6 +311,7 @@ The cover colour and contrast code has its own tests in `fb2k-common\test\`.
 | `src/platform/graphics.*` | Direct2D / DirectWrite factories and DPI |
 | `src/platform/cover_hub.h` | The now-playing cover's colours (`fb2k-common`) |
 | `src/platform/repaint.h` | Repainting a panel a switch has shown |
+| `src/platform/window_rect.h` | Where a new panel's window really is |
 | `src/platform/perf.*`, `logging.*`, `alloc_counter.cpp` | Performance log, console messages, allocation counting |
 | `src/platform/com_ptr.h` | COM smart pointer |
 | `foo_bettertabs.rc`, `resource.h` | Dialogs (style profile at the top) and their ids |

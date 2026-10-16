@@ -53,7 +53,8 @@ struct Tab {
     Bytes config;
     TabExtra extra;
     HWND wnd{nullptr};
-    //! The rectangle last given to wnd; a hidden child keeps a stale one until it is shown.
+    //! The rectangle wnd has: read from it when it is created, then the last one given to it. A
+    //! hidden child keeps a stale one until it is shown.
     RECT applied{};
     Limits limits{};
     std::wstring label;

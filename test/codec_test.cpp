@@ -112,9 +112,10 @@ InstanceData sample() {
     ea.hidden = true;
     ea.icon = 0xE8D6;
     ea.icon_font = "Segoe MDL2 Assets";
-    ea.show_on_play = true;
+    ea.switch_on = SwitchOn::every_track;
     ea.pin = 2;
     ea.show_if = "[%video codec%]";
+    ea.switch_if = "$if($stricmp(%genre%,Instrumental),,1)";
     a.extra = encode_tab_extra(ea);
     ChildRecord b;
     b.guid = guid_b;
@@ -156,8 +157,9 @@ int main() {
         check(back.active == 1, "active index");
         const TabExtra ea = decode_tab_extra(back.children[0].extra);
         check(ea.use_custom_title && ea.title == "Now playing \xE2\x99\xAA" && ea.hidden && ea.icon == 0xE8D6 &&
-                  ea.icon_font == "Segoe MDL2 Assets" && !ea.title_is_format && ea.show_on_play &&
-                      !ea.show_on_stop && ea.pin == 2 && ea.show_if == "[%video codec%]",
+                  ea.icon_font == "Segoe MDL2 Assets" && !ea.title_is_format &&
+                  ea.switch_on == SwitchOn::every_track && !ea.switch_on_stop && ea.pin == 2 &&
+                  ea.show_if == "[%video codec%]" && ea.switch_if == "$if($stricmp(%genre%,Instrumental),,1)",
               "tab extra round-trips");
         const TabExtra eb = decode_tab_extra(back.children[1].extra);
         check(eb == TabExtra{}, "empty tab extra reads as defaults");
@@ -219,6 +221,43 @@ int main() {
         check(decode_tab_extra(encode_tab_extra(e)).pin == 1, "pinned to the start round-trips");
         e.pin = 3; // from a newer build: not pinned here
         check(decode_tab_extra(encode_tab_extra(e)).pin == 0, "unknown pin reads as not pinned");
+    }
+    {
+        // Switch on, field 11, replaced the when-playback-starts flag, field 7, which older builds
+        // still read: written as 11 != never, read only without 11, wherever the two are.
+        const auto field = [](const Bytes& blob, std::uint16_t id) {
+            for (std::size_t at = 2; at + 4 <= blob.size();) {
+                const auto fid = static_cast<std::uint16_t>(blob[at] | blob[at + 1] << 8);
+                const auto length = static_cast<std::size_t>(blob[at + 2] | blob[at + 3] << 8);
+                if (fid == id && length == 1 && at + 5 <= blob.size()) return static_cast<int>(blob[at + 4]);
+                at += 4 + length;
+            }
+            return -1;
+        };
+        TabExtra e;
+        e.switch_on = SwitchOn::every_track;
+        e.switch_on_stop = true;
+        const Bytes blob = encode_tab_extra(e);
+        check(field(blob, 11) == 2 && field(blob, 7) == 1 && field(blob, 8) == 1, "every new track: 11 = 2, 7 = 1");
+        check(decode_tab_extra(blob) == e, "every new track and when playback stops round-trip");
+        e.switch_on = SwitchOn::never;
+        check(field(encode_tab_extra(e), 7) == 0, "never: 7 = 0");
+
+        const Bytes old_on = {1, 0, 7, 0, 1, 0, 1};
+        const Bytes old_off = {1, 0, 7, 0, 1, 0, 0};
+        check(decode_tab_extra(old_on).switch_on == SwitchOn::playback_starts, "older build's flag: when playback starts");
+        check(decode_tab_extra(old_off).switch_on == SwitchOn::never, "older build's flag off: never");
+        const Bytes new_first = {1, 0, 11, 0, 1, 0, 2, 7, 0, 1, 0, 1};
+        const Bytes new_last = {1, 0, 7, 0, 1, 0, 1, 11, 0, 1, 0, 0};
+        check(decode_tab_extra(new_first).switch_on == SwitchOn::every_track &&
+                  decode_tab_extra(new_last).switch_on == SwitchOn::never,
+              "11 wins over 7, before or after it");
+        const Bytes newer = {1, 0, 7, 0, 1, 0, 1, 11, 0, 1, 0, 9};
+        const Bytes newer_off = {1, 0, 11, 0, 1, 0, 9, 7, 0, 1, 0, 0};
+        check(decode_tab_extra(newer).switch_on == SwitchOn::playback_starts &&
+                  decode_tab_extra(newer_off).switch_on == SwitchOn::never,
+              "a switch on from a newer build: the flag decides");
+        check(decode_tab_extra(Bytes{1, 0, 11, 0, 0, 0}).switch_on == SwitchOn::never, "an empty 11: the flag decides");
     }
     {
         TabExtra e;

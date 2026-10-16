@@ -65,11 +65,19 @@ struct Tab {
     titleformat_object::ptr show_if_script;
     std::string show_if_source;
     bool condition_hidden{false};
+    //! The compiled Only if (TabExtra::switch_if) and the text it was compiled from.
+    titleformat_object::ptr switch_if_script;
+    std::string switch_if_source;
     //! Removed in the open Configure dialog: not shown, deleted when it closes with OK.
     bool pending_removal{false};
 };
 
-enum class PlaybackEvent : std::uint8_t { started, stopped, title };
+enum class PlaybackEvent : std::uint8_t {
+    started,   //!< the first track of playback the user started is open
+    new_track, //!< any other track: the next one of a playlist, the session resumed at startup
+    stopped,
+    title,     //!< the playing track changed otherwise: paused, its tags edited, a stream title
+};
 
 //! The host's own colours, before Better Tabs' settings are applied.
 struct HostColours {
@@ -173,9 +181,14 @@ protected:
     bool update_condition(Tab& tab) noexcept;
     //! update_condition for every tab. True if any was shown or hidden.
     bool refresh_conditions() noexcept;
-    //! After tabs were shown or hidden without the user: the strip, the shown tab's neighbour if
-    //! it went (as hiding it by hand does), an empty container if none is left, the layout.
-    void conditions_changed() noexcept;
+    //! After tabs were shown or hidden without the user: the strip, `target` if one is given,
+    //! else the shown tab's neighbour if it went (as hiding it by hand does), an empty container
+    //! if none is left, the layout.
+    void conditions_changed(Tab* target = nullptr) noexcept;
+    //! Runs the tab's Only if (compiled once per text) for the playing track.
+    bool switch_if_gives_text(Tab& tab);
+    //! The tab that playback switches to for `event` (switch_rules.h), null for none.
+    [[nodiscard]] Tab* switch_target(PlaybackEvent event) noexcept;
     [[nodiscard]] bool tab_visible(const Tab& tab) const noexcept;
     [[nodiscard]] Tab* find_by_wnd(HWND wnd) const noexcept;
     [[nodiscard]] std::size_t index_of(const Tab* tab) const noexcept;

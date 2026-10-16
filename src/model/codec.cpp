@@ -475,10 +475,14 @@ enum ExtraId : std::uint16_t {
     e_icon = 4,
     e_icon_font = 5,
     e_use_custom_title = 6,
+    //! Switch when playback starts, before e_switch_on. Still written, as switch_on != never,
+    //! for older builds.
     e_show_on_play = 7,
     e_show_on_stop = 8,
     e_pin = 9,
     e_show_if = 10,
+    e_switch_on = 11,
+    e_switch_if = 12,
 };
 
 } // namespace
@@ -592,10 +596,12 @@ Bytes encode_tab_extra(const TabExtra& extra) {
     field_u8(w, e_hidden, extra.hidden ? 1 : 0);
     field_u32(w, e_icon, extra.icon);
     field_string(w, e_icon_font, extra.icon_font);
-    field_u8(w, e_show_on_play, extra.show_on_play ? 1 : 0);
-    field_u8(w, e_show_on_stop, extra.show_on_stop ? 1 : 0);
+    field_u8(w, e_show_on_play, extra.switch_on != SwitchOn::never ? 1 : 0);
+    field_u8(w, e_show_on_stop, extra.switch_on_stop ? 1 : 0);
     field_u8(w, e_pin, extra.pin);
     field_string(w, e_show_if, extra.show_if);
+    field_u8(w, e_switch_on, static_cast<std::uint8_t>(extra.switch_on));
+    field_string(w, e_switch_if, extra.switch_if);
     write_raw_fields(w, extra.unknown);
     return out;
 }
@@ -605,6 +611,8 @@ TabExtra decode_tab_extra(std::span<const std::uint8_t> bytes) {
     Reader r(bytes);
     std::uint16_t version = 0;
     if (!r.u16(version)) return extra;
+    bool on_play = false;
+    std::uint8_t switch_on = 0xFF; // not there
     read_fields(r, [&](std::uint16_t id, std::span<const std::uint8_t> v) {
         switch (id) {
         case e_use_custom_title: read_bool(v, extra.use_custom_title); break;
@@ -615,16 +623,25 @@ TabExtra decode_tab_extra(std::span<const std::uint8_t> bytes) {
         case e_icon_font:
             extra.icon_font.assign(reinterpret_cast<const char*>(v.data()), v.size());
             break;
-        case e_show_on_play: read_bool(v, extra.show_on_play); break;
-        case e_show_on_stop: read_bool(v, extra.show_on_stop); break;
+        case e_show_on_play: read_bool(v, on_play); break;
+        case e_show_on_stop: read_bool(v, extra.switch_on_stop); break;
         case e_pin:
             read_u8(v, extra.pin);
             if (extra.pin > 2) extra.pin = 0;
             break;
         case e_show_if: extra.show_if.assign(reinterpret_cast<const char*>(v.data()), v.size()); break;
+        case e_switch_on: read_u8(v, switch_on); break;
+        case e_switch_if: extra.switch_if.assign(reinterpret_cast<const char*>(v.data()), v.size()); break;
         default: extra.unknown.push_back(RawField{id, Bytes(v.begin(), v.end())}); break;
         }
     });
+    // e_switch_on wherever it is; without it (an older build) or with a value from a newer one,
+    // the old flag.
+    if (switch_on <= static_cast<std::uint8_t>(SwitchOn::every_track)) {
+        extra.switch_on = static_cast<SwitchOn>(switch_on);
+    } else {
+        extra.switch_on = on_play ? SwitchOn::playback_starts : SwitchOn::never;
+    }
     return extra;
 }
 

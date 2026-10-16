@@ -171,7 +171,7 @@ struct Settings {
     //! Create a child's window on first activation (true) or all at once (false).
     bool lazy_children{true};
     bool remember_active{true};
-    //! Unused since 0.3.0 (follow playback is per tab, TabExtra::show_on_play/stop); kept so
+    //! Unused since 0.3.0 (follow playback is per tab, TabExtra::switch_on); kept so
     //! the stored field round-trips.
     std::uint16_t follow_play_tab{no_tab};
     std::uint16_t follow_stop_tab{no_tab};

@@ -189,19 +189,26 @@ public:
                                   flag_on_playback_dynamic_info_track) {}
 
     //! Playback the user started: play, next, previous, a double-clicked track. Not the next
-    //! track of a playlist, and not the session resumed when foobar2000 starts.
+    //! track of a playlist, and not the session resumed when foobar2000 starts. Containers hear
+    //! of it (`started`) once its first track is open: title formatting runs for none before.
     void on_playback_starting(play_control::t_track_command command, bool) override {
-        if (command != play_control::track_command_resume) post(PlaybackEvent::started);
+        start_pending_ = command != play_control::track_command_resume;
     }
-    void on_playback_new_track(metadb_handle_ptr) override { post(PlaybackEvent::title); }
+    void on_playback_new_track(metadb_handle_ptr) override {
+        post(std::exchange(start_pending_, false) ? PlaybackEvent::started : PlaybackEvent::new_track);
+    }
     void on_playback_stop(play_control::t_stop_reason reason) override {
         if (reason == play_control::stop_reason_starting_another) return; // a new track follows
+        start_pending_ = false;
         // Not while foobar2000 shuts down: that would create panels only to destroy them.
         if (reason != play_control::stop_reason_shutting_down) post(PlaybackEvent::stopped);
     }
     void on_playback_pause(bool) override { post(PlaybackEvent::title); }
     void on_playback_edited(metadb_handle_ptr) override { post(PlaybackEvent::title); }
     void on_playback_dynamic_info_track(const file_info&) override { post(PlaybackEvent::title); }
+
+private:
+    bool start_pending_{false};
 };
 
 //! Ctrl+Tab and Ctrl+Shift+Tab anywhere inside a container. The innermost container that takes
@@ -417,6 +424,17 @@ bool format_playing(const titleformat_object::ptr& script, pfc::string8& text) {
     return std::string_view(text.get_ptr(), text.get_length());
 }
 
+//! Compiles `text` into `script` unless `script` is from it already (`source`): once per text.
+//! Text that does not compile runs as `fallback`.
+void compile_once(titleformat_object::ptr& script, std::string& source, const std::string& text,
+                  const char* fallback) {
+    if (script.is_valid() && source == text) return;
+    script.release();
+    source.clear();
+    titleformat_compiler::get()->compile_safe_ex(script, text.c_str(), fallback);
+    source = text;
+}
+
 } // namespace
 
 void TabsCore::update_label(Tab& tab) noexcept {
@@ -427,11 +445,7 @@ void TabsCore::update_label(Tab& tab) noexcept {
                 tab.label = widen(tab.extra.title.c_str());
                 return;
             }
-            if (!tab.script.is_valid() || tab.script_source != tab.extra.title) {
-                tab.script.release();
-                titleformat_compiler::get()->compile_safe_ex(tab.script, tab.extra.title.c_str(), "(invalid title)");
-                tab.script_source = tab.extra.title;
-            }
+            compile_once(tab.script, tab.script_source, tab.extra.title, "(invalid title)");
             pfc::string8 text;
             // The playing track while there is one; otherwise the script runs without a track
             // (fields are empty, so $if() and the like can show something else). Nothing playing
@@ -474,13 +488,8 @@ bool TabsCore::update_condition(Tab& tab) noexcept {
             tab.show_if_source.clear();
             tab.condition_hidden = false;
         } else {
-            if (!tab.show_if_script.is_valid() || tab.show_if_source != tab.extra.show_if) {
-                tab.show_if_script.release();
-                // One that does not compile runs its error text instead, which shows the tab.
-                titleformat_compiler::get()->compile_safe_ex(tab.show_if_script, tab.extra.show_if.c_str(),
-                                                            "(invalid condition)");
-                tab.show_if_source = tab.extra.show_if;
-            }
+            // One that does not compile runs its error text instead, which shows the tab.
+            compile_once(tab.show_if_script, tab.show_if_source, tab.extra.show_if, "(invalid condition)");
             pfc::string8 text;
             format_playing(tab.show_if_script, text);
             tab.condition_hidden = is_blank(text_view(text));
@@ -497,7 +506,7 @@ bool TabsCore::refresh_conditions() noexcept {
     return changed;
 }
 
-void TabsCore::conditions_changed() noexcept {
+void TabsCore::conditions_changed(Tab* target) noexcept {
     if (core_wnd() == nullptr) return;
     if (!settings_.lazy_children) {
         for (auto& tab : tabs_) {
@@ -505,6 +514,7 @@ void TabsCore::conditions_changed() noexcept {
         }
     }
     rebuild_strip();
+    if (target != nullptr) activate(target, false);
     // With no tab left the container is empty until one comes back: the last tab rule is for
     // hiding by hand.
     leave_hidden_active();
@@ -671,22 +681,56 @@ void TabsCore::rename_tab(Tab* tab) noexcept {
 void TabsCore::on_playback(PlaybackEvent event) noexcept {
     if (core_wnd() == nullptr) return;
     const bool titles = refresh_titles();
-    // Not as playback starts: the track is not open yet (it runs for none), and its title event
-    // follows. Hiding a tab for that moment would flash the panel beside it.
-    if (event != PlaybackEvent::started && refresh_conditions()) {
-        conditions_changed();
-    } else if (titles) {
-        rebuild_strip();
+    const bool conditions = refresh_conditions();
+    // Before the shown tab's neighbour takes over, should its Show only if have hidden it: no
+    // panel is created only to be replaced.
+    Tab* const target = switch_target(event);
+    if (conditions) {
+        conditions_changed(target);
+        return;
     }
-    if (event != PlaybackEvent::title) {
-        for (const auto& tab : tabs_) {
-            const bool wanted = event == PlaybackEvent::started ? tab->extra.show_on_play : tab->extra.show_on_stop;
-            if (wanted && tab_visible(*tab)) {
-                activate(tab.get(), false);
-                break;
+    if (titles) rebuild_strip();
+    if (target != nullptr) activate(target, false);
+}
+
+bool TabsCore::switch_if_gives_text(Tab& tab) {
+    // One that does not compile runs its error text instead: it switches.
+    compile_once(tab.switch_if_script, tab.switch_if_source, tab.extra.switch_if, "(invalid condition)");
+    pfc::string8 text;
+    format_playing(tab.switch_if_script, text);
+    return !is_blank(text_view(text));
+}
+
+Tab* TabsCore::switch_target(PlaybackEvent event) noexcept {
+    SwitchEvent what = SwitchEvent::new_track;
+    switch (event) {
+    case PlaybackEvent::started: what = SwitchEvent::playback_starts; break;
+    case PlaybackEvent::new_track: what = SwitchEvent::new_track; break;
+    case PlaybackEvent::stopped: what = SwitchEvent::playback_stops; break;
+    case PlaybackEvent::title: return nullptr;
+    }
+    const auto part = [&](const Tab& tab) {
+        return takes_part(tab.extra.switch_on, tab.extra.switch_on_stop, what) && tab_visible(tab);
+    };
+    if (std::none_of(tabs_.begin(), tabs_.end(), [&](const auto& tab) { return part(*tab); })) return nullptr;
+    try {
+        std::vector<int> ranks(tabs_.size(), no_rank);
+        for (std::size_t i = 0; i < tabs_.size(); ++i) {
+            Tab& tab = *tabs_[i];
+            if (!part(tab)) continue;
+            OnlyIf only_if = OnlyIf::unset;
+            if (what != SwitchEvent::playback_stops && !is_blank(tab.extra.switch_if)) {
+                only_if = switch_if_gives_text(tab) ? OnlyIf::matches : OnlyIf::fails;
             }
+            ranks[i] = switch_rank(!is_blank(tab.extra.show_if), only_if, what);
         }
+        const std::size_t pick = pick_switch_target(ranks, index_of(active_));
+        return pick < tabs_.size() ? tabs_[pick].get() : nullptr;
+    } catch (const std::exception& e) {
+        log::warn(std::string("switch failed: ") + e.what());
+    } catch (...) {
     }
+    return nullptr;
 }
 
 bool TabsCore::cycle_tabs(int direction) noexcept {

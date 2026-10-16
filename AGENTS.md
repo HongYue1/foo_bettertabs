@@ -100,20 +100,41 @@ one. Default UI leaves `layout` unset (falls back to the panel background).
 - `TabExtra::show_if`, compiled once per text into `Tab::show_if_script` (`update_condition`).
   `Tab::condition_hidden` is the last result and part of `tab_visible`; `extra.hidden` stays the
   hide by hand, so Show hidden tab lists only tabs hidden by hand that their condition allows.
-- `on_playback` re-runs the conditions on the stop and title events (new track, pause, tag edits,
-  dynamic info), not on the start event: the track is not open yet, so every track condition
-  would be blank for a moment and its tab's neighbour would flash up before the new track's title
-  event brings the tab back. No playback time events, so nothing runs while a track plays.
+- `on_playback` re-runs the conditions on every event it gets: a track opened, stopped, paused,
+  its tags edited, dynamic info. Not as playback starts (`on_playback_starting`): the track is not
+  open yet, so every track condition would be blank for a moment and its tab's neighbour would
+  flash up before the new track brings the tab back. No playback time events, so nothing runs
+  while a track plays.
 - When the shown tab goes, its neighbour is shown (`fallback_after_removal`, as for a hide by
   hand). With none left the container is empty and `saved_active_` keeps that tab, which
   `ensure_active_valid` shows again when it comes back. The last-tab rule is only for hiding by
   hand. `activate()` ignores a tab that is not shown while the shown one still is (it used to
   blank the container).
 
+### Following playback
+
+- `TabExtra::switch_on` (never, playback starts, every track), `switch_on_stop` and `switch_if`
+  (Only if, compiled once per text into `Tab::switch_if_script`). Field 11 replaced field 7, the
+  old when-playback-starts flag: it is still written (as `switch_on != never`) for older builds,
+  and read only when 11 is missing or holds a value from a newer build.
+- `PlaybackWatch` posts `started` for the first track of playback the user started (play, next,
+  previous, a double click: `on_playback_starting` with any command but resume), at
+  `on_playback_new_track`, so the title formatting has the track. Every other track is
+  `new_track`: the next one of a playlist, the session resumed at startup. Stopping to start
+  another track (`stop_reason_starting_another`) is no stop.
+- The rules are pure (`switch_rules.h`, `switch_test`): shown tabs whose `switch_on` (or
+  `switch_on_stop`) fits the event take part, minus those whose Only if gives no text (only track
+  events look at it). Rank 1 with a set Show only if or Only if, else 0; the best rank wins, the
+  active tab if it is among them, else the first. Several tabs may share an event (the dialog
+  used to allow one).
+- `on_playback` picks the target after the conditions ran and before the active tab's neighbour
+  would take over: when a track hides the shown tab and switches to another, only that one is
+  created (lazy children).
+
 ### Title formatting without a track
 
-Never `titleformat_object::run(nullptr, ...)` (crashes; fixed in 0.6.2). `format_playing` (titles
-and Show only if) passes `NoTrackHook`: with no track, fields are empty, and a blank title falls
+Never `titleformat_object::run(nullptr, ...)` (crashes; fixed in 0.6.2). `format_playing` (titles,
+Show only if, Only if) passes `NoTrackHook`: with no track, fields are empty, and a blank title falls
 back to the panel's name.
 
 ### Dialog labels in dark mode
@@ -215,7 +236,8 @@ in dark mode (fixed in 0.6.1).
 - `codec_test`: settings and tabs survive a round trip, fields from newer versions are kept, and
   damaged data falls back to defaults.
 - `order_test`: pin groups (`src/model/tab_order.h`): where pinning and unpinning move a tab.
-- `switch_test`: the rules in `src/model/switch_rules.h` (what counts as no text).
+- `switch_test`: the rules in `src/model/switch_rules.h`: what counts as no text, which tabs take
+  part in a switch and which one wins.
 - `layout_test`: tab positions for each width mode and alignment, overflow, and pinned tabs that
   stay in view.
 - `render_test`: renders the strip offline, times it, counts allocations in the paint path and
@@ -240,7 +262,7 @@ The cover colour and contrast code has its own tests in `fb2k-common\test\`.
 | `src/model/cover_accent.h`, `colour.h` | Accent colour from the cover (forwarders to `fb2k-common`) |
 | `src/model/font_size.h` | Point size behind a GDI font height (Fonts page Default) |
 | `src/model/tab_order.h` | Pin groups: where pinned tabs go |
-| `src/model/switch_rules.h` | Show only if: what counts as no text |
+| `src/model/switch_rules.h` | Show only if and following playback: what counts as no text, which tab playback switches to |
 | `src/strip/strip_window.cpp` | The strip: drawing, input, tooltips |
 | `src/strip/strip_layout.cpp` | Tab positions and overflow |
 | `src/strip/hot_zone.cpp` | The auto-hide hot zone |

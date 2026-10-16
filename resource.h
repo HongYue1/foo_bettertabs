@@ -72,12 +72,13 @@
 #define IDC_TAB_ICON 1056
 #define IDC_TAB_ICON_PREVIEW 1057
 #define IDC_TAB_HIDDEN 1058
-#define IDC_TAB_ON_PLAY 1059
 #define IDC_TAB_ON_STOP 1060
 #define IDC_REMOVE 1061
 #define IDC_CHARMAP 1062
 #define IDC_TAB_PIN 1063
 #define IDC_TAB_SHOW_IF 1064
+#define IDC_TAB_SWITCH_ON 1065
+#define IDC_TAB_SWITCH_IF 1066
 
 // Panels, Input, Animation
 #define IDC_WHEEL 1070

@@ -24,7 +24,7 @@
   Default UI settings.
 - **Titles**: the panel's own name, your text, or title formatting.
 - **Switching** by click, mouse wheel, Ctrl+Tab, the tab list, or automatically when playback
-  starts or stops.
+  starts or stops or with every new track, with title formatting to pick the tab if you like.
 - **Reorder, hide, pin and multi-select** tabs; drag a selection as one block. Pinned tabs stay
   in view at the start or the end of the strip.
 - **Tabs that come and go**: a tab can be in the strip only while title formatting for the playing
@@ -86,8 +86,16 @@ and, on a tab, **Replace**, **Copy**, **Rename** and **Remove**. Right-click an 
   change, not as the playback time runs. A tab it hides keeps its place and comes back by itself,
   so Show hidden tab does not list it. If it was the shown tab, its neighbour is shown instead; if
   no tab is left the container stays empty until one comes back.
-- **Tabs that follow playback**: on the Tabs page, a tab can be shown when playback starts or
-  stops.
+- **Tabs that follow playback** (Tabs page): Switch to it *When playback starts* (play, next,
+  previous, a double-clicked track) or *On every new track* (the next track of a playlist too,
+  and the one foobar2000 resumes as it starts), and *When playback stops*. *Only if* is title
+  formatting for the new track: the switch happens only while it gives some text. When several
+  tabs want the switch, one whose Show only if or Only if is set wins over one without; among
+  equals the shown tab stays if it is one of them, otherwise the first in the strip wins. Tabs that
+  are not in the strip take no part. Say Video, Lyrics and Slideshow all switch on every new
+  track, Video with Show only if `[%video codec%]` and Lyrics with Only if
+  `$if($stricmp(%genre%,Instrumental),,1)`: videos bring up Video, other songs Lyrics and
+  instrumentals Slideshow. A video with words keeps Lyrics if that is the tab shown: both fit.
 - **Size in Columns UI**: the container is at least as large as its largest panel minimum and can
   grow to the largest panel maximum. A panel with a smaller maximum keeps its own size at the top
   left instead of shrinking the whole container (Columns UI's Tab stack uses the smallest maximum).

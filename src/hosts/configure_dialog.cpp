@@ -178,8 +178,11 @@ constexpr Tip tips[] = {
     {IDC_TAB_HIDDEN, L"The tab leaves the strip; Show hidden tab in the strip menu brings it back."},
     {IDC_TAB_SHOW_IF, L"Title formatting: the tab is in the strip only while this gives some text for the playing "
                       L"track (or for none, stopped), such as $if(%isplaying%,1). Empty: always."},
-    {IDC_TAB_ON_PLAY, L"This tab becomes the active one when playback starts."},
+    {IDC_TAB_SWITCH_ON, L"This tab becomes the active one when you start playback (play, next, a double-clicked "
+                        L"track), or with every new track, the next one of a playlist too."},
     {IDC_TAB_ON_STOP, L"This tab becomes the active one when playback stops."},
+    {IDC_TAB_SWITCH_IF, L"Title formatting for the new track: playback switches to this tab only while it gives some "
+                        L"text. Tabs whose Show only if or Only if is set come before those without. Empty: always."},
     // Animation
     {IDC_SWITCH_ANIM, L"The active tab's mark slides over to the new tab."},
     {IDC_SWITCH_MS, tip_ms},
@@ -701,6 +704,8 @@ BOOL ConfigureDialog::on_init_dialog(CWindow, LPARAM) {
                {ui_selection.c_str(), L"Custom colour", L"From the playing cover", ui_highlight.c_str()});
     fill_combo(control(IDC_BACKGROUND), {ui_background.c_str(), L"Custom colour", L"Tinted with the accent"});
     fill_combo(control(IDC_MIDDLE), {L"None", L"Hide tab"});
+    // Order matters: SwitchOn.
+    fill_combo(control(IDC_TAB_SWITCH_ON), {L"Never", L"When playback starts", L"On every new track"});
 
     icon_font_ = make_font(m_hWnd, system_icon_family(), 12);
     emoji_font_ = make_font(m_hWnd, L"Segoe UI Emoji", 12);
@@ -1163,9 +1168,12 @@ void ConfigureDialog::update_enabled() {
 
     const bool have = selected_ >= 0 && static_cast<std::size_t>(selected_) < state_.tabs.size();
     for (const int id : {IDC_TAB_TITLE, IDC_TAB_TITLE_HELP, IDC_TAB_FORMAT, IDC_TAB_ICON, IDC_CHARMAP,
-                         IDC_TAB_HIDDEN, IDC_TAB_SHOW_IF, IDC_TAB_ON_PLAY, IDC_TAB_ON_STOP}) {
+                         IDC_TAB_HIDDEN, IDC_TAB_SHOW_IF, IDC_TAB_SWITCH_ON, IDC_TAB_ON_STOP}) {
         enable(id, have);
     }
+    // Only if is about the new track: nothing to say for a tab that playback never switches to.
+    enable(IDC_TAB_SWITCH_IF,
+           have && state_.tabs[static_cast<std::size_t>(selected_)].extra.switch_on != SwitchOn::never);
     // Pinning moves the tab, which only a live container can follow (as Move up and Remove).
     enable(IDC_TAB_PIN, live_ && have);
     enable(IDC_REMOVE, live_ && have);
@@ -1223,8 +1231,9 @@ void ConfigureDialog::tab_to_controls() {
     select(IDC_TAB_PIN, selected_ >= 0 ? e.pin : -1);
     check(IDC_TAB_HIDDEN, e.hidden);
     ::SetWindowTextW(control(IDC_TAB_SHOW_IF), to_wide(e.show_if).c_str());
-    check(IDC_TAB_ON_PLAY, e.show_on_play);
-    check(IDC_TAB_ON_STOP, e.show_on_stop);
+    select(IDC_TAB_SWITCH_ON, selected_ >= 0 ? static_cast<int>(e.switch_on) : -1);
+    check(IDC_TAB_ON_STOP, e.switch_on_stop);
+    ::SetWindowTextW(control(IDC_TAB_SWITCH_IF), to_wide(e.switch_if).c_str());
     loading_ = false;
     update_icon_preview();
 }
@@ -1249,14 +1258,11 @@ void ConfigureDialog::tab_from_controls(int id) {
     }
     e.hidden = checked(IDC_TAB_HIDDEN);
     e.show_if = to_utf8(window_text(control(IDC_TAB_SHOW_IF)));
-    e.show_on_play = checked(IDC_TAB_ON_PLAY);
-    e.show_on_stop = checked(IDC_TAB_ON_STOP);
-    // One tab per event: the last one ticked.
-    for (std::size_t i = 0; i < state_.tabs.size(); ++i) {
-        if (i == index) continue;
-        if (id == IDC_TAB_ON_PLAY && e.show_on_play) state_.tabs[i].extra.show_on_play = false;
-        if (id == IDC_TAB_ON_STOP && e.show_on_stop) state_.tabs[i].extra.show_on_stop = false;
+    if (const LRESULT on = selection(IDC_TAB_SWITCH_ON); on >= 0 && on <= static_cast<LRESULT>(SwitchOn::every_track)) {
+        e.switch_on = static_cast<SwitchOn>(on);
     }
+    e.switch_on_stop = checked(IDC_TAB_ON_STOP);
+    e.switch_if = to_utf8(window_text(control(IDC_TAB_SWITCH_IF)));
 
     const HWND list = control(IDC_TAB_LIST);
     ::SendMessageW(list, LB_DELETESTRING, index, 0);
@@ -1424,6 +1430,13 @@ void ConfigureDialog::on_command(UINT code, int id, CWindow) {
     case IDC_TAB_PIN:
         if (code == CBN_SELCHANGE) pin_selected();
         return;
+    case IDC_TAB_SWITCH_ON:
+        if (code == CBN_SELCHANGE) {
+            tab_from_controls(id);
+            update_enabled();
+            changed();
+        }
+        return;
     case IDC_TAB_LIST:
         if (code == LBN_SELCHANGE) {
             select_tab(static_cast<int>(::SendMessageW(control(IDC_TAB_LIST), LB_GETCURSEL, 0, 0)));
@@ -1432,6 +1445,7 @@ void ConfigureDialog::on_command(UINT code, int id, CWindow) {
     case IDC_TAB_TITLE:
     case IDC_TAB_ICON:
     case IDC_TAB_SHOW_IF:
+    case IDC_TAB_SWITCH_IF:
         if (code == EN_CHANGE) {
             tab_from_controls(id);
             changed();
@@ -1439,7 +1453,6 @@ void ConfigureDialog::on_command(UINT code, int id, CWindow) {
         return;
     case IDC_TAB_FORMAT:
     case IDC_TAB_HIDDEN:
-    case IDC_TAB_ON_PLAY:
     case IDC_TAB_ON_STOP:
         if (code == BN_CLICKED) {
             tab_from_controls(id);

@@ -226,7 +226,10 @@ to the panel's name.
   words (Rotate titles on side strips, Show every tab as a chip, Show a pin on pinned tabs, Fill
   strength under Active tab). A new item there uses the dialog's label.
 - The Fonts page's Default shows the host size read back from whole pixels with
-  `tenths_from_pixels` (`src/model/font_size.h`): 11 px at 96 DPI is 8 pt, not 8.3.
+  `tenths_from_pixels` (`src/model/font_size.h`): 11 px at 96 DPI is 8 pt, not 8.3. A Columns UI
+  size (DIPs) goes through `tenths_from_dips`: Columns UI makes its system fonts, and fonts kept
+  from older settings, from GDI pixels, so a size of whole pixels at 96 DPI or at the system DPI
+  reads back the same way (11 DIPs is 8 pt); other sizes convert as they are.
 
 ### Hover styles (Hover page)
 
